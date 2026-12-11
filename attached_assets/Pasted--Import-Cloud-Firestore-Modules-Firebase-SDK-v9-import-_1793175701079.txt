@@ -1,0 +1,870 @@
+// Import Cloud Firestore Modules (Firebase SDK v9)
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import { 
+  getFirestore, doc, onSnapshot, setDoc, collection, query, where, getDocs 
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+// -------------------------------------------------------------
+// 1. Firebase Configuration & Google Drive API Setup
+// -------------------------------------------------------------
+const firebaseConfig = {
+  apiKey: "AIzaSyDkF6zZxLC1I79hTltdtTvJp_CmdAAh6KY",
+  authDomain: "classroom-inspection-reporting.firebaseapp.com",
+  projectId: "classroom-inspection-reporting",
+  storageBucket: "classroom-inspection-reporting.firebasestorage.app",
+  messagingSenderId: "179801167650",
+  appId: "1:179801167650:web:a1eb4c5d0f2b909508f77b"
+};
+
+const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzLhsgCFQocxieC7ChSshSsBsKjHL-_DMW3wiuHmfflUDh-NsInbVmrS9JoedTmGIRI/exec";
+const DEFAULT_PRIMARY_COLOR = "#319795"; // ค่าสีหลักเริ่มต้น (เขียวอมฟ้าพาสเทลสบายตา)
+
+// Initialize Firebase & Firestore Database
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// State Variables
+let currentDate = new Date(); 
+let roomsData = {};
+let isDayCompleted = false; // สถานะเสร็จสิ้นของวันปัจจุบัน
+let unsubscribeListener = null;
+
+let isInspectorLoggedIn = localStorage.getItem('isInspectorLoggedIn') === 'true'; 
+let currentViewingImgUrl = '';
+
+const dayNamesThai = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
+// Global DOM Variables
+let globalLoader, loadingText, dateTextDisplay, dayStatusBadge, prevDateBtn, nextDateBtn, calendarBtn, nativeDatePicker, roomCardsContainer;
+let addReportBtn, addEditModal, closeAddModal, closeAddModalBtn, saveRoomBtn, roomNameInput, modalRoomList;
+let settingsBtn, settingsModal, closeSettingsModal, saveSettingsBtn, themeToggleBtn, modalThemeToggleBtn;
+let primaryColorPicker, resetThemeBtn;
+let loginTriggerBtn, userStatusIcon, userStatusText, settingsUserRoleText;
+let imageViewerModal, fullImageViewer, downloadImgBtn, closeViewerBtn;
+let completeInspectionBtn, viewHistoryBtn, navHistoryBtn, historyModal, closeHistoryModal, closeHistoryModalBtn, historyDateList;
+
+// Loading Controls Helper
+function showLoading(text = "กำลังโหลดข้อมูล...") {
+  if (loadingText) loadingText.textContent = text;
+  if (globalLoader) globalLoader.classList.add('active');
+}
+
+function hideLoading() {
+  if (globalLoader) globalLoader.classList.remove('active');
+}
+
+function getDateKey(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getSortedRoomIds() {
+  return Object.keys(roomsData).sort((a, b) => {
+    const nameA = roomsData[a]?.name || '';
+    const nameB = roomsData[b]?.name || '';
+    return nameA.localeCompare(nameB, 'th', { numeric: true, sensitivity: 'base' });
+  });
+}
+
+// -------------------------------------------------------------
+// 2. DOM Initialization & Event Listeners
+// -------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', () => {
+  globalLoader = document.getElementById('globalLoader');
+  loadingText = document.getElementById('loadingText');
+  dateTextDisplay = document.getElementById('dateTextDisplay');
+  dayStatusBadge = document.getElementById('dayStatusBadge');
+  prevDateBtn = document.getElementById('prevDateBtn');
+  nextDateBtn = document.getElementById('nextDateBtn');
+  calendarBtn = document.getElementById('calendarBtn');
+  nativeDatePicker = document.getElementById('nativeDatePicker');
+  roomCardsContainer = document.getElementById('roomCardsContainer');
+
+  // Complete & History Elements
+  completeInspectionBtn = document.getElementById('completeInspectionBtn');
+  viewHistoryBtn = document.getElementById('viewHistoryBtn');
+  navHistoryBtn = document.getElementById('navHistoryBtn');
+  historyModal = document.getElementById('historyModal');
+  closeHistoryModal = document.getElementById('closeHistoryModal');
+  closeHistoryModalBtn = document.getElementById('closeHistoryModalBtn');
+  historyDateList = document.getElementById('historyDateList');
+
+  // Room Modals
+  addReportBtn = document.getElementById('addReportBtn');
+  addEditModal = document.getElementById('addEditModal');
+  closeAddModal = document.getElementById('closeAddModal');
+  closeAddModalBtn = document.getElementById('closeAddModalBtn');
+  saveRoomBtn = document.getElementById('saveRoomBtn');
+  roomNameInput = document.getElementById('roomNameInput');
+  modalRoomList = document.getElementById('modalRoomList');
+
+  // Settings & Theme & Custom Color
+  settingsBtn = document.getElementById('settingsBtn');
+  settingsModal = document.getElementById('settingsModal');
+  closeSettingsModal = document.getElementById('closeSettingsModal');
+  saveSettingsBtn = document.getElementById('saveSettingsBtn');
+  themeToggleBtn = document.getElementById('themeToggleBtn');
+  modalThemeToggleBtn = document.getElementById('modalThemeToggleBtn');
+  primaryColorPicker = document.getElementById('primaryColorPicker');
+  resetThemeBtn = document.getElementById('resetThemeBtn');
+  settingsUserRoleText = document.getElementById('settingsUserRoleText');
+
+  // Login Button
+  loginTriggerBtn = document.getElementById('loginTriggerBtn');
+  userStatusIcon = document.getElementById('userStatusIcon');
+  userStatusText = document.getElementById('userStatusText');
+
+  // Image Viewer Lightbox
+  imageViewerModal = document.getElementById('imageViewerModal');
+  fullImageViewer = document.getElementById('fullImageViewer');
+  downloadImgBtn = document.getElementById('downloadImgBtn');
+  closeViewerBtn = document.getElementById('closeViewerBtn');
+
+  initTheme();
+  initPrimaryColor();
+  updateAuthUI();
+  updateDateDisplay();
+  initGlobalEvents();
+  bindUIEvents();
+
+  loadDataFromFirestore();
+});
+
+function bindUIEvents() {
+  if (loginTriggerBtn) {
+    loginTriggerBtn.onclick = () => {
+      if (isInspectorLoggedIn) {
+        if (confirm('คุณต้องการออกจากระบบผู้ตรวจสอบหรือไม่?')) {
+          isInspectorLoggedIn = false;
+          localStorage.setItem('isInspectorLoggedIn', 'false');
+          updateAuthUI();
+        }
+      } else {
+        window.location.href = 'login.html';
+      }
+    };
+  }
+
+  // 📌 กดปุ่มบันทึกตรวจเสร็จสิ้น
+  if (completeInspectionBtn) {
+    completeInspectionBtn.onclick = async () => {
+      if (!isInspectorLoggedIn) {
+        if (confirm('เฉพาะผู้ตรวจสอบที่เข้าสู่ระบบเท่านั้น จึงจะสามารถบันทึกการตรวจเสร็จสิ้นได้ คุณต้องการเข้าสู่ระบบหรือไม่?')) {
+          window.location.href = 'login.html';
+        }
+        return;
+      }
+
+      const nextState = !isDayCompleted;
+      const msg = nextState 
+        ? 'คุณต้องการบันทึกสถานะ "ตรวจสอบเสร็จสิ้นประจำวัน" ใช่หรือไม่?' 
+        : 'คุณต้องการยกเลิกสถานะเสร็จสิ้นของวันนี้ใช่หรือไม่?';
+
+      if (confirm(msg)) {
+        isDayCompleted = nextState;
+        await saveToFirestore();
+        updateDayStatusUI();
+        alert(isDayCompleted ? 'บันทึกสถานะ "ตรวจสอบเสร็จสิ้นประจำวัน" เรียบร้อยแล้ว!' : 'ยกเลิกสถานะเสร็จสิ้นแล้ว');
+      }
+    };
+  }
+
+  // 📌 ปุ่มเปิด Modal ดูประวัติ
+  const openHistoryFunc = () => {
+    loadCompletedHistory();
+    if (historyModal) historyModal.classList.add('active');
+  };
+
+  if (viewHistoryBtn) viewHistoryBtn.onclick = openHistoryFunc;
+  if (navHistoryBtn) navHistoryBtn.onclick = openHistoryFunc;
+
+  const closeHistoryFunc = () => {
+    if (historyModal) historyModal.classList.remove('active');
+  };
+
+  if (closeHistoryModal) closeHistoryModal.onclick = closeHistoryFunc;
+  if (closeHistoryModalBtn) closeHistoryModalBtn.onclick = closeHistoryFunc;
+
+  if (themeToggleBtn) themeToggleBtn.onclick = toggleTheme;
+  if (modalThemeToggleBtn) modalThemeToggleBtn.onclick = toggleTheme;
+
+  // 📌 Event เปลี่ยนสีหลักแบบเรียลไทม์
+  if (primaryColorPicker) {
+    primaryColorPicker.oninput = (e) => {
+      applyPrimaryColor(e.target.value);
+    };
+  }
+
+  // 📌 Event ปุ่มรีเซ็ตการตั้งค่าสีและธีม
+  if (resetThemeBtn) {
+    resetThemeBtn.onclick = () => {
+      if (confirm('คุณต้องการรีเซ็ตสีหลักและธีมกลับเป็นค่าเริ่มต้นหรือไม่?')) {
+        applyTheme('dark');
+        applyPrimaryColor(DEFAULT_PRIMARY_COLOR);
+      }
+    };
+  }
+
+  if (prevDateBtn) prevDateBtn.onclick = () => changeDate(-1);
+  if (nextDateBtn) nextDateBtn.onclick = () => changeDate(1);
+
+  if (calendarBtn && nativeDatePicker) {
+    calendarBtn.onclick = () => {
+      try {
+        if (typeof nativeDatePicker.showPicker === 'function') {
+          nativeDatePicker.showPicker();
+        } else {
+          nativeDatePicker.click();
+        }
+      } catch (err) {
+        nativeDatePicker.click();
+      }
+    };
+
+    nativeDatePicker.onchange = (e) => {
+      if (e.target.value) {
+        const parts = e.target.value.split('-');
+        let selectedYear = parseInt(parts[0], 10);
+        if (selectedYear > 2500) selectedYear -= 543;
+
+        currentDate = new Date(selectedYear, parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        updateDateDisplay();
+        loadDataFromFirestore();
+      }
+    };
+  }
+
+  if (addReportBtn) addReportBtn.onclick = openAddModal;
+  if (closeAddModal) closeAddModal.onclick = closeAddModalFunc;
+  if (closeAddModalBtn) closeAddModalBtn.onclick = closeAddModalFunc;
+  if (saveRoomBtn) saveRoomBtn.onclick = handleAddNewRoom;
+
+  if (settingsBtn && settingsModal) settingsBtn.onclick = () => settingsModal.classList.add('active');
+  if (closeSettingsModal && settingsModal) closeSettingsModal.onclick = () => settingsModal.classList.remove('active');
+  if (saveSettingsBtn && settingsModal) saveSettingsBtn.onclick = () => settingsModal.classList.remove('active');
+
+  if (closeViewerBtn) closeViewerBtn.onclick = closeFullImageViewer;
+  if (downloadImgBtn) downloadImgBtn.onclick = downloadCurrentViewerImage;
+
+  if (imageViewerModal) {
+    imageViewerModal.onclick = (e) => {
+      if (e.target === imageViewerModal || e.target.classList.contains('image-viewer-content')) {
+        closeFullImageViewer();
+      }
+    };
+  }
+}
+
+// -------------------------------------------------------------
+// 3. Theme, Primary Color & Auth Functions
+// -------------------------------------------------------------
+function initTheme() {
+  const savedTheme = localStorage.getItem('appTheme') || 'dark';
+  applyTheme(savedTheme);
+}
+
+function applyTheme(theme) {
+  if (theme === 'dark') {
+    document.body.classList.add('dark-mode');
+    if (themeToggleBtn) themeToggleBtn.innerHTML = '<i class="fa-solid fa-moon"></i>';
+    if (modalThemeToggleBtn) modalThemeToggleBtn.textContent = 'สลับเป็นธีมสว่าง';
+  } else {
+    document.body.classList.remove('dark-mode');
+    if (themeToggleBtn) themeToggleBtn.innerHTML = '<i class="fa-solid fa-sun"></i>';
+    if (modalThemeToggleBtn) modalThemeToggleBtn.textContent = 'สลับเป็นธีมมืด';
+  }
+  localStorage.setItem('appTheme', theme);
+}
+
+function toggleTheme() {
+  const isDark = document.body.classList.contains('dark-mode');
+  applyTheme(isDark ? 'light' : 'dark');
+}
+
+// 📌 ฟังก์ชันเริ่มระบบและกำหนดสีหลัก (Primary Color)
+function initPrimaryColor() {
+  const savedColor = localStorage.getItem('appPrimaryColor') || DEFAULT_PRIMARY_COLOR;
+  applyPrimaryColor(savedColor);
+}
+
+function applyPrimaryColor(hexColor) {
+  document.documentElement.style.setProperty('--primary-color', hexColor);
+  if (primaryColorPicker) primaryColorPicker.value = hexColor;
+  localStorage.setItem('appPrimaryColor', hexColor);
+}
+
+function updateAuthUI() {
+  if (isInspectorLoggedIn) {
+    document.body.classList.remove('is-guest');
+    if (loginTriggerBtn) loginTriggerBtn.className = 'user-status-btn inspector-mode';
+    if (userStatusIcon) userStatusIcon.className = 'fa-solid fa-user-check';
+    if (userStatusText) userStatusText.textContent = 'ผู้ตรวจสอบ (กดเพื่อออกจากระบบ)';
+    if (settingsUserRoleText) {
+      settingsUserRoleText.textContent = 'ผู้ตรวจสอบ (มีสิทธิ์แก้ไข)';
+      settingsUserRoleText.style.color = 'var(--primary-color)';
+    }
+  } else {
+    document.body.classList.add('is-guest');
+    if (loginTriggerBtn) loginTriggerBtn.className = 'user-status-btn guest-mode';
+    if (userStatusIcon) userStatusIcon.className = 'fa-solid fa-user-shield';
+    if (userStatusText) userStatusText.textContent = 'ผู้เยี่ยมชม (เข้าสู่ระบบ)';
+    if (settingsUserRoleText) {
+      settingsUserRoleText.textContent = 'ผู้เยี่ยมชม (อ่านอย่างเดียว)';
+      settingsUserRoleText.style.color = '#f1c40f';
+    }
+  }
+  renderRoomCards();
+}
+
+function updateDateDisplay() {
+  if (!dateTextDisplay) return;
+  const dayName = dayNamesThai[currentDate.getDay()];
+  const day = String(currentDate.getDate()).padStart(2, '0');
+  const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+  const yearBE = currentDate.getFullYear() + 543;
+
+  dateTextDisplay.textContent = `${dayName} ${day}/${month}/${yearBE}`;
+
+  const yearCE = currentDate.getFullYear();
+  if (nativeDatePicker) nativeDatePicker.value = `${yearCE}-${month}-${day}`;
+}
+
+function updateDayStatusUI() {
+  if (!dayStatusBadge || !completeInspectionBtn) return;
+  if (isDayCompleted) {
+    dayStatusBadge.className = 'day-status-badge completed';
+    dayStatusBadge.innerHTML = '<i class="fa-solid fa-circle-check"></i> ตรวจสอบเสร็จสิ้นแล้ว';
+    completeInspectionBtn.style.background = 'linear-gradient(135deg, #e53e3e, #c53030)';
+    completeInspectionBtn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> ยกเลิกสถานะเสร็จสิ้น';
+  } else {
+    dayStatusBadge.className = 'day-status-badge pending';
+    dayStatusBadge.innerHTML = '<i class="fa-solid fa-clock"></i> ยังตรวจไม่เสร็จสิ้น';
+    completeInspectionBtn.style.background = 'linear-gradient(135deg, var(--primary-color) 0%, #2b6cb0 100%)';
+    completeInspectionBtn.innerHTML = '<i class="fa-solid fa-clipboard-check"></i> บันทึกตรวจเสร็จสิ้น';
+  }
+}
+
+function changeDate(daysOffset) {
+  currentDate.setDate(currentDate.getDate() + daysOffset);
+  updateDateDisplay();
+  loadDataFromFirestore();
+}
+
+// -------------------------------------------------------------
+// 4. Image Viewer & Download Functions (Lightbox)
+// -------------------------------------------------------------
+function openFullImageViewer(url) {
+  if (!url) return;
+  currentViewingImgUrl = url;
+  if (fullImageViewer) fullImageViewer.src = url;
+  if (imageViewerModal) imageViewerModal.classList.add('active');
+}
+
+function closeFullImageViewer() {
+  if (imageViewerModal) imageViewerModal.classList.remove('active');
+  currentViewingImgUrl = '';
+}
+
+async function downloadCurrentViewerImage() {
+  if (!currentViewingImgUrl) return;
+
+  try {
+    showLoading("กำลังเตรียมดาวน์โหลดรูปภาพ...");
+    const response = await fetch(currentViewingImgUrl);
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `classroom_inspection_${Date.now()}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(blobUrl);
+  } catch (err) {
+    window.open(currentViewingImgUrl, '_blank');
+  } finally {
+    hideLoading();
+  }
+}
+
+// -------------------------------------------------------------
+// 5. Cloud Firestore Synchronization & History Functions
+// -------------------------------------------------------------
+async function loadDataFromFirestore() {
+  showLoading("กำลังโหลดข้อมูลรายงาน...");
+
+  if (unsubscribeListener) unsubscribeListener();
+
+  const dateKey = getDateKey(currentDate);
+  const docRef = doc(db, "reports", dateKey);
+
+  unsubscribeListener = onSnapshot(docRef, async (docSnap) => {
+    try {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        roomsData = data.rooms || {};
+        isDayCompleted = data.isCompleted || false;
+      } else {
+        roomsData = await getLatestRoomsTemplate();
+        isDayCompleted = false;
+        await saveToFirestore();
+      }
+      updateDayStatusUI();
+      renderRoomCards();
+    } catch (err) {
+      console.error("Render Error:", err);
+    } finally {
+      hideLoading();
+    }
+  }, (err) => {
+    console.error("Firestore Error:", err);
+    hideLoading();
+  });
+}
+
+// 📌 โหลดรายการประวัติวันที่ตรวจเสร็จสิ้นแล้วจาก Firestore
+async function loadCompletedHistory() {
+  if (!historyDateList) return;
+  historyDateList.innerHTML = '<li style="text-align: center; color: var(--textarea-read); padding: 12px;">กำลังโหลดประวัติ...</li>';
+
+  try {
+    const q = query(collection(db, "reports"), where("isCompleted", "==", true));
+    const querySnapshot = await getDocs(q);
+
+    if (querySnapshot.empty) {
+      historyDateList.innerHTML = '<li style="text-align: center; color: var(--textarea-read); padding: 12px;">ยังไม่มีประวัติวันที่ตรวจเสร็จสิ้น</li>';
+      return;
+    }
+
+    historyDateList.innerHTML = '';
+    const docsArray = [];
+    querySnapshot.forEach(docSnap => docsArray.push({ id: docSnap.id, data: docSnap.data() }));
+
+    // เรียงจากวันที่ล่าสุดไปอดีต
+    docsArray.sort((a, b) => b.id.localeCompare(a.id));
+
+    docsArray.forEach(item => {
+      const parts = item.id.split('-'); // YYYY-MM-DD
+      const dateObj = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+      const dayName = dayNamesThai[dateObj.getDay()];
+      const dayStr = `${dayName} ${parts[2]}/${parts[1]}/${parseInt(parts[0]) + 543}`;
+
+      const li = document.createElement('li');
+      li.className = 'history-item-btn';
+      li.innerHTML = `
+        <span><i class="fa-solid fa-calendar-day" style="color: var(--primary-color); margin-right: 8px;"></i>${dayStr}</span>
+        <span style="font-size: 0.82rem; color: var(--primary-color); font-weight: 500;"><i class="fa-solid fa-circle-check"></i> เสร็จสิ้น</span>
+      `;
+
+      li.onclick = () => {
+        currentDate = dateObj;
+        updateDateDisplay();
+        loadDataFromFirestore();
+        if (historyModal) historyModal.classList.remove('active');
+      };
+
+      historyDateList.appendChild(li);
+    });
+  } catch (err) {
+    console.error("Error loading history:", err);
+    historyDateList.innerHTML = '<li style="text-align: center; color: #e53e3e; padding: 12px;">เกิดข้อผิดพลาดในการดึงข้อมูล</li>';
+  }
+}
+
+function getDefaultRoomList() {
+  const defaultList = ["ห้อง 232", "ห้อง L234", "ห้อง R234", "ห้อง 235", "ห้อง 236", "ห้อง 238", "ห้อง 239", "ห้อง 247", "ห้อง 248", "ห้อง 249"];
+  const defaultRoomsObj = {};
+
+  defaultList.forEach((name, idx) => {
+    const key = `room_${100 + idx}`;
+    defaultRoomsObj[key] = {
+      name: name,
+      isOpen: false,
+      isLocked: false,
+      items: {
+        light: { star: false, image: null },
+        breaker: { star: false, image: null },
+        air: { star: false, image: null }
+      },
+      extraReport: ""
+    };
+  });
+
+  return defaultRoomsObj;
+}
+
+async function getLatestRoomsTemplate() {
+  try {
+    const querySnapshot = await getDocs(collection(db, "reports"));
+    let sourceRooms = null;
+    querySnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      if (!sourceRooms && data && data.rooms && Object.keys(data.rooms).length > 0) {
+        sourceRooms = data.rooms;
+      }
+    });
+
+    if (sourceRooms) {
+      const newDayRooms = {};
+      Object.keys(sourceRooms).forEach(roomId => {
+        newDayRooms[roomId] = {
+          name: sourceRooms[roomId].name,
+          isOpen: false,
+          isLocked: false,
+          items: {
+            light: { star: false, image: null },
+            breaker: { star: false, image: null },
+            air: { star: false, image: null }
+          },
+          extraReport: ""
+        };
+      });
+      return newDayRooms;
+    }
+  } catch (err) {
+    console.error("Error fetching template:", err);
+  }
+
+  return getDefaultRoomList();
+}
+
+async function saveToFirestore() {
+  const dateKey = getDateKey(currentDate);
+  const docRef = doc(db, "reports", dateKey);
+  await setDoc(docRef, { 
+    rooms: roomsData, 
+    isCompleted: isDayCompleted 
+  }, { merge: true });
+}
+
+function renderImageMarkup(imgUrl, altText, roomId, itemKey) {
+  if (!imgUrl) {
+    return `
+      <div class="image-drop-box" data-id="${roomId}" item="${itemKey}" action="uploadImg" title="คลิกเพื่ออัปโหลดรูปภาพ">
+        <div class="photo-placeholder-icon"><i class="fa-regular fa-image"></i></div>
+      </div>
+    `;
+  }
+  return `
+    <div class="image-preview-wrapper" style="position: relative; width: 100%; height: 100%;">
+      <img src="${imgUrl}" class="uploaded-preview-img" alt="${altText}" action="viewImg" data-url="${imgUrl}" style="cursor: pointer;" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'image-drop-box\\' data-id=\\'${roomId}\\' item=\\'${itemKey}\\' action=\\'uploadImg\\'><div class=\\'photo-placeholder-icon\\'><i class=\\'fa-regular fa-image\\'></i></div></div>';">
+      <div class="img-action-overlay" style="position: absolute; top: 2px; right: 2px; display: flex; gap: 4px;">
+        <button class="img-btn edit-img-btn" data-id="${roomId}" item="${itemKey}" action="uploadImg" title="เปลี่ยนรูปภาพ" style="background: rgba(0,0,0,0.6); color: #fff; border: none; border-radius: 4px; padding: 2px 6px; cursor: pointer;">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        <button class="img-btn delete-img-btn" data-id="${roomId}" item="${itemKey}" action="deleteImg" title="ลบรูปภาพ" style="background: rgba(229,62,62,0.8); color: #fff; border: none; border-radius: 4px; padding: 2px 6px; cursor: pointer;">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+// -------------------------------------------------------------
+// 6. Dynamic UI Renderer & User Interactions
+// -------------------------------------------------------------
+function renderRoomCards() {
+  if (!roomCardsContainer) return;
+  roomCardsContainer.innerHTML = '';
+
+  const sortedRoomIds = getSortedRoomIds();
+
+  sortedRoomIds.forEach((roomId) => {
+    const room = roomsData[roomId];
+    const cardEl = document.createElement('div');
+    cardEl.className = `room-card ${room.isOpen ? 'open' : 'closed'}`;
+    cardEl.id = roomId;
+
+    const lockIconClass = room.isLocked ? 'fa-solid fa-check' : 'fa-solid fa-lock';
+    const lockClassExtra = room.isLocked ? 'is-checked' : '';
+
+    const lightStar = room.items?.light?.star;
+    const breakerStar = room.items?.breaker?.star;
+    const airStar = room.items?.air?.star;
+
+    const lightImg = room.items?.light?.image;
+    const breakerImg = room.items?.breaker?.image;
+    const airImg = room.items?.air?.image;
+
+    cardEl.innerHTML = `
+      <div class="card-header-bar">
+        <button class="lock-toggle-btn ${lockClassExtra}" data-id="${roomId}" action="toggleLock" title="กดสลับแม่กุญแจ/เครื่องหมายถูก">
+          <i class="${lockIconClass}"></i>
+        </button>
+        <span class="room-title-text">${room.name}</span>
+        <button class="expand-toggle-btn" data-id="${roomId}" action="toggleExpand" title="เปิด-ปิดแบบรายละเอียด">
+          <i class="fa-solid fa-caret-down"></i>
+        </button>
+      </div>
+      <div class="card-content-body">
+        <div class="inspection-grid">
+
+          <div class="item-column">
+            <div class="item-title-badge">ไฟ</div>
+            <div class="star-rating-box">
+              <button class="star-icon-btn ${lightStar ? 'active-gold' : ''}" data-id="${roomId}" item="light" action="toggleStar">
+                <i class="fa-solid fa-star"></i>
+              </button>
+            </div>
+            <div class="image-upload-wrapper">
+              ${renderImageMarkup(lightImg, 'ไฟ', roomId, 'light')}
+            </div>
+          </div>
+
+          <div class="item-column">
+            <div class="item-title-badge">เบรกเกอร์</div>
+            <div class="star-rating-box">
+              <button class="star-icon-btn ${breakerStar ? 'active-gold' : ''}" data-id="${roomId}" item="breaker" action="toggleStar">
+                <i class="fa-solid fa-star"></i>
+              </button>
+            </div>
+            <div class="image-upload-wrapper">
+              ${renderImageMarkup(breakerImg, 'เบรกเกอร์', roomId, 'breaker')}
+            </div>
+          </div>
+
+          <div class="item-column">
+            <div class="item-title-badge">แอร์</div>
+            <div class="star-rating-box">
+              <button class="star-icon-btn ${airStar ? 'active-gold' : ''}" data-id="${roomId}" item="air" action="toggleStar">
+                <i class="fa-solid fa-star"></i>
+              </button>
+            </div>
+            <div class="image-upload-wrapper">
+              ${renderImageMarkup(airImg, 'แอร์', roomId, 'air')}
+            </div>
+          </div>
+
+        </div>
+
+        <div class="extra-report-section">
+          <div class="extra-report-label">รายงานเพิ่มเติม${room.isOpen ? '' : '...'}</div>
+
+          <textarea 
+            class="extra-report-textarea" 
+            placeholder="เช่นมีขยะ ไม่ได้ปิดไฟ"
+            data-id="${roomId}"
+            ${!isInspectorLoggedIn ? 'readonly style="opacity:0.7;"' : ''}
+          >${room.extraReport || ''}</textarea>
+
+          <div class="extra-report-read-text">
+            ${room.extraReport || ''}
+          </div>
+        </div>
+      </div>
+    `;
+
+    roomCardsContainer.appendChild(cardEl);
+  });
+}
+
+function initGlobalEvents() {
+  if (!roomCardsContainer) return;
+
+  roomCardsContainer.addEventListener('click', (e) => {
+    const target = e.target.closest('[action]');
+    if (!target) return;
+
+    e.stopPropagation();
+    const action = target.getAttribute('action');
+    const roomId = target.getAttribute('data-id');
+    const itemKey = target.getAttribute('item');
+
+    if (action === 'viewImg') {
+      const url = target.getAttribute('data-url');
+      if (url) openFullImageViewer(url);
+      return;
+    }
+
+    if (!isInspectorLoggedIn && ['toggleLock', 'toggleStar', 'uploadImg', 'deleteImg'].includes(action)) {
+      if (confirm('เฉพาะผู้ตรวจสอบที่เข้าสู่ระบบเท่านั้น จึงจะแก้ไขข้อมูลได้ คุณต้องการไปยังหน้าเข้าสู่ระบบหรือไม่?')) {
+        window.location.href = 'login.html';
+      }
+      return;
+    }
+
+    if (!roomsData[roomId]) return;
+
+    if (action === 'toggleExpand') {
+      roomsData[roomId].isOpen = !roomsData[roomId].isOpen;
+      saveToFirestore();
+    } else if (action === 'toggleLock') {
+      roomsData[roomId].isLocked = !roomsData[roomId].isLocked;
+      saveToFirestore();
+    } else if (action === 'toggleStar') {
+      if (!roomsData[roomId].items) roomsData[roomId].items = {};
+      if (!roomsData[roomId].items[itemKey]) roomsData[roomId].items[itemKey] = {};
+      roomsData[roomId].items[itemKey].star = !roomsData[roomId].items[itemKey].star;
+      saveToFirestore();
+    } else if (action === 'uploadImg') {
+      triggerFileUpload(roomId, itemKey);
+    } else if (action === 'deleteImg') {
+      handleDeleteImage(roomId, itemKey);
+    }
+  });
+
+  roomCardsContainer.addEventListener('input', (e) => {
+    if (e.target.classList.contains('extra-report-textarea')) {
+      if (!isInspectorLoggedIn) {
+        alert('เฉพาะผู้ตรวจสอบที่เข้าสู่ระบบเท่านั้น จึงจะสามารถแก้ไขรายงานเพิ่มเติมได้');
+        return;
+      }
+      const roomId = e.target.getAttribute('data-id');
+      const val = e.target.value;
+      if (roomsData[roomId]) {
+        roomsData[roomId].extraReport = val;
+        const card = document.getElementById(roomId);
+        if (card) {
+          const readText = card.querySelector('.extra-report-read-text');
+          if (readText) readText.textContent = val;
+        }
+        saveToFirestore();
+      }
+    }
+  });
+}
+
+// -------------------------------------------------------------
+// 7. Upload & Delete Image Functions
+// -------------------------------------------------------------
+function triggerFileUpload(roomId, itemKey) {
+  const tempFileInput = document.createElement('input');
+  tempFileInput.type = 'file';
+  tempFileInput.accept = 'image/*';
+
+  tempFileInput.onchange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      showLoading("กำลังอัปโหลดรูปภาพไปยัง Google Drive...");
+
+      const reader = new FileReader();
+      reader.onload = async (event) => {
+        const base64Data = event.target.result;
+
+        try {
+          const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "text/plain;charset=utf-8"
+            },
+            body: JSON.stringify({
+              base64: base64Data,
+              fileName: `${roomId}_${itemKey}_${Date.now()}.jpg`
+            })
+          });
+
+          const result = await response.json();
+
+          if (result.status === "success") {
+            const driveImageUrl = result.url;
+            if (!roomsData[roomId].items) roomsData[roomId].items = {};
+            if (!roomsData[roomId].items[itemKey]) roomsData[roomId].items[itemKey] = {};
+
+            roomsData[roomId].items[itemKey].image = driveImageUrl;
+
+            await saveToFirestore();
+            renderRoomCards();
+          } else {
+            alert("เกิดข้อผิดพลาดจาก Google Drive: " + result.message);
+          }
+        } catch (err) {
+          console.error("Upload error:", err);
+          alert("ไม่สามารถอัปโหลดภาพได้ โปรดตรวจสอบว่าได้กด Deploy เวอร์ชันใหม่ใน Apps Script หรือยัง");
+        } finally {
+          hideLoading();
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  tempFileInput.click();
+}
+
+async function handleDeleteImage(roomId, itemKey) {
+  if (confirm("คุณต้องการลบรูปภาพนี้ใช่หรือไม่?")) {
+    if (roomsData[roomId]?.items?.[itemKey]) {
+      roomsData[roomId].items[itemKey].image = null;
+      showLoading("กำลังลบรูปภาพ...");
+      await saveToFirestore();
+      renderRoomCards();
+      hideLoading();
+    }
+  }
+}
+
+// -------------------------------------------------------------
+// 8. Modal Operations
+// -------------------------------------------------------------
+function openAddModal() {
+  if (!isInspectorLoggedIn) {
+    if (confirm('เฉพาะผู้ตรวจสอบที่เข้าสู่ระบบเท่านั้น จึงจะสามารถจัดการห้องเรียนได้ คุณต้องการไปยังหน้าเข้าสู่ระบบหรือไม่?')) {
+      window.location.href = 'login.html';
+    }
+    return;
+  }
+  renderModalRoomList();
+  if (addEditModal) addEditModal.classList.add('active');
+}
+
+function closeAddModalFunc() {
+  if (addEditModal) addEditModal.classList.remove('active');
+  if (roomNameInput) roomNameInput.value = '';
+}
+
+function renderModalRoomList() {
+  if (!modalRoomList) return;
+  modalRoomList.innerHTML = '';
+
+  const sortedRoomIds = getSortedRoomIds();
+
+  sortedRoomIds.forEach(roomId => {
+    const room = roomsData[roomId];
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <span>${room.name}</span>
+      <button class="delete-room-btn" data-id="${roomId}"><i class="fa-solid fa-trash"></i></button>
+    `;
+    modalRoomList.appendChild(li);
+  });
+
+  document.querySelectorAll('.delete-room-btn').forEach(btn => {
+    btn.onclick = (e) => {
+      const id = e.currentTarget.getAttribute('data-id');
+      if (confirm(`คุณต้องการลบห้อง "${roomsData[id]?.name}" ออกจากระบบใช่หรือไม่?`)) {
+        delete roomsData[id];
+        saveToFirestore();
+        renderModalRoomList();
+      }
+    };
+  });
+}
+
+function handleAddNewRoom() {
+  if (!roomNameInput) return;
+  const name = roomNameInput.value.trim();
+  if (!name) {
+    alert('กรุณากรอกชื่อห้องเรียน');
+    return;
+  }
+
+  const newKey = 'room_' + Date.now();
+  roomsData[newKey] = {
+    name: name,
+    isOpen: true,
+    isLocked: false,
+    items: {
+      light: { star: false, image: null },
+      breaker: { star: false, image: null },
+      air: { star: false, image: null }
+    },
+    extraReport: ''
+  };
+
+  saveToFirestore();
+  roomNameInput.value = '';
+  renderModalRoomList();
+}

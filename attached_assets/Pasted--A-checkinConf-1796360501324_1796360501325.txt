@@ -1,0 +1,618 @@
+// =============================================================
+// A. อัปเดตค่าตั้งต้น checkinConfig (เพิ่ม absentCutoffTime)
+// =============================================================
+let checkinConfig = {
+  startTime: '08:30',
+  endTime: '16:30',
+  absentCutoffTime: '12:00', // ยังไม่เช็คอินหลังเวลานี้ = ขาด (แอดมินตั้งค่าได้)
+  requireGps: true,
+  requireSelfie: false,
+  requireNote: false,
+  lat: null,
+  lng: null,
+  radiusMeters: 300
+};
+
+// =============================================================
+// B. ระบบตัวเลือกแบบค้นหาได้ทุกอัน (ข้ามตัวที่มี data-no-search="true")
+// =============================================================
+function enhanceAllSelectsWithSearch() {
+  document.querySelectorAll('select').forEach((selectEl) => {
+    // ข้าม ประเภทการบันทึกย้อนหลัง & สถานะการเข้างาน
+    if (selectEl.dataset.noSearch === 'true') return;
+    if (selectEl.dataset.searchEnhanced === 'true') return;
+    selectEl.dataset.searchEnhanced = 'true';
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'searchable-combobox';
+    if (selectEl.style.maxWidth) {
+      wrapper.style.maxWidth = selectEl.style.maxWidth;
+    }
+    if (selectEl.style.width) {
+      wrapper.style.width = selectEl.style.width;
+    }
+    if (selectEl.style.flex) {
+      wrapper.style.flex = selectEl.style.flex;
+    }
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'searchable-combobox-trigger';
+
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'searchable-combobox-label';
+
+    const arrowIcon = document.createElement('i');
+    arrowIcon.className = 'fa-solid fa-chevron-down searchable-combobox-arrow';
+
+    trigger.appendChild(labelSpan);
+    trigger.appendChild(arrowIcon);
+
+    const panel = document.createElement('div');
+    panel.className = 'searchable-combobox-panel';
+
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'searchable-combobox-search-wrap';
+
+    const searchIcon = document.createElement('i');
+    searchIcon.className = 'fa-solid fa-magnifying-glass';
+
+    const searchInput = document.createElement('input');
+    searchInput.type = 'text';
+    searchInput.className = 'searchable-combobox-search-input';
+    searchInput.placeholder = selectEl.getAttribute('data-search-placeholder') || 'พิมพ์ค้นหาตัวเลือก...';
+    searchInput.autocomplete = 'off';
+
+    searchWrap.appendChild(searchIcon);
+    searchWrap.appendChild(searchInput);
+
+    const listEl = document.createElement('div');
+    listEl.className = 'searchable-combobox-list';
+
+    panel.appendChild(searchWrap);
+    panel.appendChild(listEl);
+
+    selectEl.parentNode.insertBefore(wrapper, selectEl);
+    wrapper.appendChild(selectEl);
+    wrapper.appendChild(trigger);
+    wrapper.appendChild(panel);
+    selectEl.classList.add('sr-select-hidden');
+
+    const syncLabel = () => {
+      const selectedOpt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0];
+      labelSpan.textContent = selectedOpt ? selectedOpt.textContent.trim() : '-- เลือก --';
+    };
+
+    const renderOptions = (keyword = '') => {
+      const kw = keyword.trim().toLowerCase();
+      listEl.innerHTML = '';
+      let matchCount = 0;
+
+      Array.from(selectEl.options).forEach((opt) => {
+        if (opt.disabled && opt.hidden) return;
+        const text = (opt.textContent || '').trim();
+        const val = (opt.value || '').trim();
+        const matched = !kw || text.toLowerCase().includes(kw) || val.toLowerCase().includes(kw);
+        if (!matched) return;
+
+        matchCount++;
+        const item = document.createElement('div');
+        item.className = 'searchable-combobox-option' + (opt.value === selectEl.value ? ' is-selected' : '');
+        item.textContent = text;
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectEl.value = opt.value;
+          syncLabel();
+          closePanel();
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        listEl.appendChild(item);
+      });
+
+      if (matchCount === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'searchable-combobox-empty';
+        empty.textContent = 'ไม่พบตัวเลือกที่ค้นหา';
+        listEl.appendChild(empty);
+      }
+    };
+
+    const openPanel = () => {
+      document.querySelectorAll('.searchable-combobox.is-open').forEach((el) => {
+        if (el !== wrapper) el.classList.remove('is-open');
+      });
+      wrapper.classList.add('is-open');
+      searchInput.value = '';
+      renderOptions('');
+      setTimeout(() => searchInput.focus(), 10);
+    };
+
+    const closePanel = () => {
+      wrapper.classList.remove('is-open');
+    };
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (wrapper.classList.contains('is-open')) {
+        closePanel();
+      } else {
+        openPanel();
+      }
+    });
+
+    panel.addEventListener('click', (e) => e.stopPropagation());
+    searchInput.addEventListener('input', () => renderOptions(searchInput.value));
+
+    selectEl.addEventListener('change', syncLabel);
+
+    // ซิงก์เมื่อมีการตั้งค่า selectEl.value จากโค้ด
+    const valDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    if (valDesc && valDesc.get && valDesc.set) {
+      Object.defineProperty(selectEl, 'value', {
+        get() { return valDesc.get.call(this); },
+        set(v) {
+          valDesc.set.call(this, v);
+          syncLabel();
+        },
+        configurable: true
+      });
+    }
+
+    // ซิงก์เมื่อมีการเติม <option> ใหม่แบบ Dynamic
+    const observer = new MutationObserver(() => {
+      syncLabel();
+      if (wrapper.classList.contains('is-open')) {
+        renderOptions(searchInput.value);
+      }
+    });
+    observer.observe(selectEl, { childList: true, subtree: true, characterData: true });
+
+    selectEl._resetSearchFilter = () => {
+      searchInput.value = '';
+      syncLabel();
+      renderOptions('');
+    };
+
+    syncLabel();
+  });
+
+  if (!window._searchableComboboxGlobalBound) {
+    window._searchableComboboxGlobalBound = true;
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.searchable-combobox.is-open').forEach((el) => {
+        el.classList.remove('is-open');
+      });
+    });
+  }
+}
+
+// =============================================================
+// C. ระบบซ่อน / แสดงแถบเมนูด้านล่าง (Bottom Nav Toggle)
+// =============================================================
+function initBottomNavToggle() {
+  const navBar = document.getElementById('bottomNavBar') || document.querySelector('.bottom-nav');
+  const hideBtn = document.getElementById('hideBottomNavBtn');
+  const showBtn = document.getElementById('showBottomNavBtn');
+  if (!navBar || !hideBtn || !showBtn) return;
+
+  const STORAGE_KEY = 'intern_bottom_nav_hidden';
+
+  const applyNavState = (hidden) => {
+    navBar.classList.toggle('nav-hidden', hidden);
+    showBtn.classList.toggle('is-visible', hidden);
+    localStorage.setItem(STORAGE_KEY, hidden ? '1' : '0');
+  };
+
+  applyNavState(localStorage.getItem(STORAGE_KEY) === '1');
+
+  hideBtn.addEventListener('click', () => applyNavState(true));
+  showBtn.addEventListener('click', () => applyNavState(false));
+}
+
+// =============================================================
+// D. ตรรกะเวลาตัดขาดอัตโนมัติ (หลัง 12:00 หรือเวลาที่แอดมินตั้ง = ขาด)
+// =============================================================
+function getAbsentCutoffTime() {
+  const raw = String(checkinConfig?.absentCutoffTime || '12:00').trim();
+  return /^\d{2}:\d{2}$/.test(raw) ? raw : '12:00';
+}
+
+function isPastAbsentCutoff(dateKey) {
+  const todayKey = getTodayDateKey();
+  if (!dateKey) return false;
+  if (dateKey < todayKey) return true;
+  if (dateKey > todayKey) return false;
+
+  const cutoff = getAbsentCutoffTime();
+  const [cutH, cutM] = cutoff.split(':').map(Number);
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const cutMins = (cutH * 60) + cutM;
+  return nowMins >= cutMins;
+}
+
+// คงชื่อเดิมไว้เพื่อรองรับจุดเรียกใช้เดิมในไฟล์
+function isPastNoonDeadline(dateKey) {
+  return isPastAbsentCutoff(dateKey);
+}
+
+// โหลดค่าลง Modal ตั้งค่าส่วนกลาง (Modal 6)
+function fillCheckinConfigModalFields() {
+  const startEl = document.getElementById('cfgStartTimeInput');
+  const endEl = document.getElementById('cfgEndTimeInput');
+  const cutoffEl = document.getElementById('cfgAbsentCutoffTimeInput');
+  const reqGpsEl = document.getElementById('cfgRequireGpsCheckbox');
+  const reqSelfieEl = document.getElementById('cfgRequireSelfieCheckbox');
+  const reqNoteEl = document.getElementById('cfgRequireNoteCheckbox');
+  const latEl = document.getElementById('cfgLatInput');
+  const lngEl = document.getElementById('cfgLngInput');
+  const radEl = document.getElementById('cfgRadiusMetersInput');
+
+  if (startEl) startEl.value = checkinConfig.startTime || '08:30';
+  if (endEl) endEl.value = checkinConfig.endTime || '16:30';
+  if (cutoffEl) cutoffEl.value = getAbsentCutoffTime();
+  if (reqGpsEl) reqGpsEl.checked = checkinConfig.requireGps !== false;
+  if (reqSelfieEl) reqSelfieEl.checked = !!checkinConfig.requireSelfie;
+  if (reqNoteEl) reqNoteEl.checked = !!checkinConfig.requireNote;
+  if (latEl) latEl.value = checkinConfig.lat ?? '';
+  if (lngEl) lngEl.value = checkinConfig.lng ?? '';
+  if (radEl) radEl.value = checkinConfig.radiusMeters ?? 300;
+}
+
+// อ่านค่าจาก Modal 6 เพื่อนำไปบันทึก Firestore (นำ payload นี้ไปใช้ใน saveCheckinConfig)
+function readCheckinConfigPayloadFromModal() {
+  const latRaw = document.getElementById('cfgLatInput')?.value;
+  const lngRaw = document.getElementById('cfgLngInput')?.value;
+  const cutoffRaw = document.getElementById('cfgAbsentCutoffTimeInput')?.value || '12:00';
+  return {
+    startTime: document.getElementById('cfgStartTimeInput')?.value || '08:30',
+    endTime: document.getElementById('cfgEndTimeInput')?.value || '16:30',
+    absentCutoffTime: /^\d{2}:\d{2}$/.test(cutoffRaw) ? cutoffRaw : '12:00',
+    requireGps: !!document.getElementById('cfgRequireGpsCheckbox')?.checked,
+    requireSelfie: !!document.getElementById('cfgRequireSelfieCheckbox')?.checked,
+    requireNote: !!document.getElementById('cfgRequireNoteCheckbox')?.checked,
+    lat: latRaw !== '' && !isNaN(Number(latRaw)) ? Number(latRaw) : null,
+    lng: lngRaw !== '' && !isNaN(Number(lngRaw)) ? Number(lngRaw) : null,
+    radiusMeters: Math.max(20, Number(document.getElementById('cfgRadiusMetersInput')?.value || 300))
+  };
+}
+
+// อัปเดตป้ายกำกับการ์ดสถิติขาดฝึกงาน
+function updateAbsentCutoffLabelUI() {
+  const labelEl = document.getElementById('statAbsentLabel');
+  if (labelEl) {
+    labelEl.textContent = `ขาดฝึกงาน (หลัง ${getAbsentCutoffTime()} น.)`;
+  }
+}
+
+// =============================================================
+// E. คำนวณและแสดงผลการลาฝึกงาน (แก้ปัญหา "ลายังไม่แสดง")
+// =============================================================
+function matchLeaveToIntern(lv, prof) {
+  if (!lv || !prof) return false;
+  if (lv.internProfileId && lv.internProfileId === prof.id) return true;
+  if (prof.linkedUid && lv.internUid && lv.internUid === prof.linkedUid) return true;
+  if (lv.studentCode && prof.studentCode && String(lv.studentCode).trim() === String(prof.studentCode).trim()) return true;
+  return normalizePersonName(lv.internName) === normalizePersonName(prof.fullName);
+}
+
+function getApprovedLeaveDateSetForIntern(prof) {
+  const dateSet = new Set();
+  allLeaveRequests.forEach((lv) => {
+    if (!isLeaveStatusApproved(lv.status)) return;
+    if (!matchLeaveToIntern(lv, prof)) return;
+
+    const startKey = String(lv.startDateKey || lv.startDate || '').trim();
+    const endKey = String(lv.endDateKey || lv.endDate || startKey).trim();
+    if (!startKey) return;
+
+    const [y1, m1, d1] = startKey.split('-').map(Number);
+    const [y2, m2, d2] = (endKey || startKey).split('-').map(Number);
+    const cur = new Date(y1, m1 - 1, d1);
+    const end = new Date(y2, m2 - 1, d2);
+    if (isNaN(cur.getTime()) || isNaN(end.getTime())) {
+      dateSet.add(startKey);
+      return;
+    }
+
+    let guard = 0;
+    while (cur <= end && guard < 366) {
+      const k = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+      dateSet.add(k);
+      cur.setDate(cur.getDate() + 1);
+      guard++;
+    }
+  });
+  return dateSet;
+}
+
+function getInternLeaveSummary(prof) {
+  const approvedDateSet = getApprovedLeaveDateSetForIntern(prof);
+  const pendingCount = allLeaveRequests.filter(
+    (lv) => isLeaveStatusPending(lv.status) && matchLeaveToIntern(lv, prof)
+  ).length;
+  return {
+    approvedDays: approvedDateSet.size,
+    pendingCount
+  };
+}
+
+function findLeaveForInternOnDate(prof, dateKey) {
+  if (!prof || !dateKey) return null;
+  const matching = allLeaveRequests.filter((lv) => {
+    if (!matchLeaveToIntern(lv, prof)) return false;
+    const s = String(lv.startDateKey || lv.startDate || '').trim();
+    const e = String(lv.endDateKey || lv.endDate || s).trim();
+    return s && dateKey >= s && dateKey <= e;
+  });
+
+  const approved = matching.find((lv) => isLeaveStatusApproved(lv.status));
+  if (approved) return { ...approved, _statusKind: 'APPROVED' };
+
+  const pending = matching.find((lv) => isLeaveStatusPending(lv.status));
+  if (pending) return { ...pending, _statusKind: 'PENDING' };
+
+  return null;
+}
+
+// ใช้สร้าง HTML Badge สถิติบนการ์ดนักศึกษาในหน้า "ทะเบียนนักศึกษา & ชั่วโมงสะสม"
+function buildInternRosterBadgesHtml(prof, daysPresent, daysLate, daysAbsent) {
+  const leaveInfo = getInternLeaveSummary(prof);
+  const pendingHtml = leaveInfo.pendingCount > 0
+    ? `<span class="badge badge-leave-pending"><i class="fa-solid fa-hourglass-half"></i> รออนุมัติลา ${leaveInfo.pendingCount}</span>`
+    : '';
+
+  return `
+    <span class="badge badge-in"><i class="fa-solid fa-calendar-check"></i> มาแล้ว ${daysPresent} วัน</span>
+    <span class="badge badge-late"><i class="fa-solid fa-triangle-exclamation"></i> สาย ${daysLate}</span>
+    <span class="badge badge-leave"><i class="fa-solid fa-file-medical"></i> ลา ${leaveInfo.approvedDays} วัน</span>
+    ${pendingHtml}
+    <span class="badge badge-absent"><i class="fa-solid fa-user-xmark"></i> ขาด ${daysAbsent}</span>
+  `;
+}
+
+// ใช้ประเมินสถานะประจำวันของนักศึกษา 1 คน ในหน้า "การลงเวลา & ลาประจำวัน" และการ์ดสถิติ 6 ช่อง
+function evaluateInternDailyStatus(prof, dateKey) {
+  const log = allCheckinLogs.find((l) =>
+    l.dateKey === dateKey && (
+      l.internProfileId === prof.id ||
+      (prof.linkedUid && l.internUid === prof.linkedUid) ||
+      normalizePersonName(l.internName) === normalizePersonName(prof.fullName)
+    )
+  );
+
+  if (log) {
+    return {
+      status: log.isLate ? 'LATE' : 'PRESENT',
+      log,
+      leave: null,
+      holiday: null
+    };
+  }
+
+  const leave = findLeaveForInternOnDate(prof, dateKey);
+  if (leave && leave._statusKind === 'APPROVED') {
+    return {
+      status: 'LEAVE',
+      log: null,
+      leave,
+      holiday: null
+    };
+  }
+
+  const manualAbsentDates = Array.isArray(prof.manualAbsentDates) ? prof.manualAbsentDates : [];
+  if (manualAbsentDates.includes(dateKey)) {
+    return {
+      status: 'ABSENT',
+      isManualAbsent: true,
+      log: null,
+      leave: leave || null,
+      holiday: null
+    };
+  }
+
+  const holiday = checkHolidayStatusForPerson(prof, dateKey);
+  if (holiday) {
+    return {
+      status: 'HOLIDAY',
+      log: null,
+      leave: leave || null,
+      holiday
+    };
+  }
+
+  // ยังไม่เช็คอิน: ถ้าเลยเวลาที่แอดมินตั้ง (ค่าเริ่มต้น 12:00) หรือเป็นวันในอดีต -> ขาดฝึกงาน
+  if (isPastAbsentCutoff(dateKey)) {
+    return {
+      status: 'ABSENT',
+      isManualAbsent: false,
+      log: null,
+      leave: leave || null,
+      holiday: null
+    };
+  }
+
+  return {
+    status: 'PENDING_CHECKIN',
+    log: null,
+    leave: leave || null,
+    holiday: null
+  };
+}
+
+// =============================================================
+// F. ครูที่ปรึกษา / พี่เลี้ยงผู้ดูแล เลือกจากสมาชิกในระบบได้ (Modal 4)
+// =============================================================
+function populateSupervisorMemberSelect(selectedUid = '', selectedName = '') {
+  const selectEl = document.getElementById('profSupervisorSelect');
+  const inputEl = document.getElementById('profSupervisorInput');
+  if (!selectEl) return;
+
+  const sortedUsers = [...allSystemUsers].sort((a, b) => {
+    const nameA = (a.fullName || a.displayName || a.name || a.email || '').toLowerCase();
+    const nameB = (b.fullName || b.displayName || b.name || b.email || '').toLowerCase();
+    return nameA.localeCompare(nameB, 'th');
+  });
+
+  selectEl.innerHTML = '<option value="">-- เลือกจากสมาชิกในระบบ (หรือพิมพ์ชื่อเองด้านล่าง) --</option>';
+
+  let matchedUid = '';
+  sortedUsers.forEach((u) => {
+    const uid = u.uid || u.id || '';
+    const displayName = (u.fullName || u.displayName || u.name || '').trim();
+    const email = (u.email || '').trim();
+    const roleLabel = u.role ? ` [${u.role}]` : '';
+    const optionText = displayName
+      ? `${displayName}${email ? ` (${email})` : ''}${roleLabel}`
+      : (email || uid);
+
+    const opt = document.createElement('option');
+    opt.value = uid;
+    opt.dataset.memberName = displayName || email;
+    opt.textContent = optionText;
+    selectEl.appendChild(opt);
+
+    if (selectedUid && uid === selectedUid) {
+      matchedUid = uid;
+    } else if (!matchedUid && selectedName && displayName && normalizePersonName(displayName) === normalizePersonName(selectedName)) {
+      matchedUid = uid;
+    }
+  });
+
+  selectEl.value = matchedUid;
+  if (inputEl && selectedName) {
+    inputEl.value = selectedName;
+  }
+}
+
+function bindSupervisorMemberEvents() {
+  const selectEl = document.getElementById('profSupervisorSelect');
+  const inputEl = document.getElementById('profSupervisorInput');
+  if (!selectEl || !inputEl || selectEl.dataset.supervisorBound === 'true') return;
+  selectEl.dataset.supervisorBound = 'true';
+
+  selectEl.addEventListener('change', () => {
+    const opt = selectEl.options[selectEl.selectedIndex];
+    if (selectEl.value && opt?.dataset?.memberName) {
+      inputEl.value = opt.dataset.memberName;
+    }
+  });
+
+  inputEl.addEventListener('input', () => {
+    const typed = normalizePersonName(inputEl.value);
+    const opt = selectEl.options[selectEl.selectedIndex];
+    const currentSelectedName = normalizePersonName(opt?.dataset?.memberName || '');
+    if (selectEl.value && typed !== currentSelectedName) {
+      selectEl.value = '';
+    }
+  });
+}
+
+// ใช้ตอนบันทึกข้อมูลนักศึกษาฝึกงาน (saveInternProfile)
+function getSelectedSupervisorData() {
+  const selectEl = document.getElementById('profSupervisorSelect');
+  const inputEl = document.getElementById('profSupervisorInput');
+  const supervisorUid = selectEl?.value || '';
+  const selectedOpt = selectEl?.options?.[selectEl.selectedIndex];
+  const supervisorName = (inputEl?.value || '').trim() || (selectedOpt?.dataset?.memberName || '').trim();
+  return {
+    supervisor: supervisorName,
+    supervisorUid
+  };
+}
+
+// =============================================================
+// G. Modal 7: กำหนดสิทธิ์ผู้ดูแลทุกห้อง (ใช้สมาชิกในระบบเท่านั้น ไม่มีช่องพิมพ์ชื่อเพิ่มสิทธิ์)
+// =============================================================
+function renderSystemUsersPermissionList(onTogglePermissionFn) {
+  const container = document.getElementById('systemUsersPermList');
+  const searchEl = document.getElementById('searchSystemUsersPermInput');
+  if (!container) return;
+
+  const kw = (searchEl?.value || '').trim().toLowerCase();
+  const filtered = allSystemUsers.filter((u) => {
+    const name = (u.fullName || u.displayName || u.name || '').toLowerCase();
+    const email = (u.email || '').toLowerCase();
+    const role = (u.role || '').toLowerCase();
+    return !kw || name.includes(kw) || email.includes(kw) || role.includes(kw);
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div style="padding: 16px; text-align: center; font-size: 0.85rem; color: var(--textarea-read);">ไม่พบสมาชิกที่ค้นหา</div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  filtered.forEach((u) => {
+    const uid = u.uid || u.id || '';
+    const displayName = (u.fullName || u.displayName || u.name || u.email || 'ไม่ระบุชื่อ').trim();
+    const email = (u.email || '').trim();
+    const isAdmin = String(u.role || '').toLowerCase() === 'admin';
+    const hasPerm = isAdmin || authorizedUids.includes(uid);
+
+    const row = document.createElement('div');
+    row.className = 'modal-sub-box';
+    row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px;';
+
+    row.innerHTML = `
+      <div style="min-width: 0; flex: 1;">
+        <div style="font-weight: 600; font-size: 0.9rem; color: var(--modal-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+          ${escapeHtml(displayName)}
+        </div>
+        <div style="font-size: 0.78rem; color: var(--textarea-read); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+          ${escapeHtml(email || '-')} ${isAdmin ? '• แอดมินหลัก' : ''}
+        </div>
+      </div>
+      <div>
+        ${isAdmin
+          ? `<span class="badge badge-in"><i class="fa-solid fa-crown"></i> แอดมินหลัก</span>`
+          : `<button type="button" class="btn ${hasPerm ? 'btn-danger' : 'btn-outline'} toggle-perm-uid-btn" style="padding: 5px 12px; font-size: 0.8rem; white-space: nowrap;">
+               <i class="fa-solid ${hasPerm ? 'fa-user-minus' : 'fa-user-plus'}"></i> ${hasPerm ? 'ถอนสิทธิ์' : 'ให้สิทธิ์ผู้ดูแล'}
+             </button>`
+        }
+      </div>
+    `;
+
+    const btn = row.querySelector('.toggle-perm-uid-btn');
+    if (btn && typeof onTogglePermissionFn === 'function') {
+      btn.addEventListener('click', () => onTogglePermissionFn(uid, displayName, !hasPerm));
+    }
+
+    container.appendChild(row);
+  });
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// =============================================================
+// H. เรียกใช้ตอนเริ่มต้นหน้าเว็บ (ใส่ใน DOMContentLoaded / init)
+// =============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  enhanceAllSelectsWithSearch();
+  initBottomNavToggle();
+  bindSupervisorMemberEvents();
+  updateAbsentCutoffLabelUI();
+
+  const permSearchInput = document.getElementById('searchSystemUsersPermInput');
+  if (permSearchInput) {
+    permSearchInput.addEventListener('input', () => {
+      if (typeof window.refreshPermissionsModalList === 'function') {
+        window.refreshPermissionsModalList();
+      }
+    });
+  }
+
+  // ตรวจเวลาตัดขาดอัตโนมัติทุก 1 นาที (เช่น พอถึง 12:00 น. ให้รีเฟรชสถานะทันที)
+  setInterval(() => {
+    updateAbsentCutoffLabelUI();
+    if (typeof renderDailyCheckinList === 'function') renderDailyCheckinList();
+    if (typeof renderInternRoster === 'function') renderInternRoster();
+  }, 60000);
+});
