@@ -1,0 +1,1528 @@
+/* ============================================================================
+   Admin Panel Custom Styles (css/admin.css)
+   - รองรับการทำงานร่วมกับ admin (9).js ครบทุกฟีเจอร์
+   - สไตล์กระจกฝ้า (Glassmorphism) & ธีมมืด/สว่างนุ่มนวล (0.65s ease)
+   - รองรับแถบกลุ่มสิทธิ์สำเร็จรูป, เปลี่ยนกลุ่มสิทธิ์ด่วนในตาราง, สวิตช์ modern-switch และ Modal ไดนามิก
+   ============================================================================ */
+
+:root {
+  --primary-color: #319795;
+  --primary-hover: #2c7a7b;
+  --primary-glow: rgba(49, 151, 149, 0.28);
+  --accent-blue: #38bdf8;
+  --bg-body: #0b111a;
+  --bg-gradient: radial-gradient(circle at 15% 0%, rgba(49, 151, 149, 0.14) 0%, transparent 45%),
+                 radial-gradient(circle at 85% 5%, rgba(56, 189, 248, 0.11) 0%, transparent 42%);
+  --card-bg: #1e2330;
+  --card-sub-bg: rgba(0, 0, 0, 0.25);
+  --modal-list-bg: #161b26;
+  --input-bg: rgba(0, 0, 0, 0.25);
+  --border-color: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --modal-border: rgba(255, 255, 255, 0.12);
+  --text-heading: #ffffff;
+  --text-main: #e2e8f0;
+  --text-sub: #a0aec0;
+  --text-muted: #a0aec0;
+  --textarea-read: #a0aec0;
+  --modal-bg: #1a202c;
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(49, 151, 149, 0.45);
+  --theme-transition: background-color 0.65s ease, color 0.65s ease, border-color 0.65s ease, box-shadow 0.65s ease;
+}
+
+body.light-mode,
+body:not(.dark-mode) {
+  --bg-body: #f4f7f6;
+  --bg-gradient: radial-gradient(circle at 15% 0%, rgba(49, 151, 149, 0.08) 0%, transparent 45%),
+                 radial-gradient(circle at 85% 5%, rgba(56, 189, 248, 0.08) 0%, transparent 42%);
+  --card-bg: #ffffff;
+  --card-sub-bg: #f8fafc;
+  --modal-list-bg: #f8fafc;
+  --input-bg: #ffffff;
+  --border-color: rgba(0, 0, 0, 0.09);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --modal-border: #e2e8f0;
+  --text-heading: #1a202c;
+  --text-main: #2d3748;
+  --text-sub: #64748b;
+  --text-muted: #718096;
+  --textarea-read: #4a5568;
+  --modal-bg: #ffffff;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(49, 151, 149, 0.45);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.2);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(160, 174, 192, 0.3);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(160, 174, 192, 0.5);
+}
+
+/* โครงสร้างพื้นฐาน */
+html, body {
+  overflow-x: hidden !important;
+  width: 100%;
+  min-height: 100vh;
+  font-family: 'Kanit', sans-serif;
+  background-color: var(--bg-body) !important;
+  background-image: var(--bg-gradient) !important;
+  background-attachment: fixed !important;
+  color: var(--text-main);
+  line-height: 1.6;
+  transform: none !important;
+  filter: none !important;
+  perspective: none !important;
+  contain: none !important;
+  transition: background-color 0.65s ease, color 0.65s ease;
+}
+
+.admin-container {
+  max-width: 1220px;
+  margin: 18px auto;
+  padding: 0 18px 60px 18px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Global Loader Overlay */
+#globalLoader {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 17, 26, 0.76);
+  backdrop-filter: blur(5px);
+  z-index: 10000;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  color: #ffffff;
+}
+
+#globalLoader.active {
+  display: flex !important;
+}
+
+#globalLoader .spinner-box {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+#globalLoader .spinner-box i {
+  font-size: 2rem;
+  color: var(--primary-color);
+}
+
+#globalLoader .spinner-box p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #ffffff;
+}
+
+/* ================= Top Navigation Bar (ล็อกติดขอบบนตลอดเวลา) ================= */
+html body header.top-navbar#appTopHeader {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  margin: 0 !important;
+  background-color: rgba(11, 17, 26, 0.92) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-color);
+  padding: 12px 22px;
+  z-index: 1050 !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  transition: var(--theme-transition);
+  box-sizing: border-box;
+}
+
+body.light-mode header.top-navbar#appTopHeader,
+body:not(.dark-mode) header.top-navbar#appTopHeader {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.nav-container.admin-header-wrapper {
+  max-width: 1220px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 0;
+}
+
+.nav-brand.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.back-portal-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  text-decoration: none;
+  transition: transform 0.2s ease, background-color 0.65s ease, color 0.65s ease, border-color 0.65s ease;
+  flex-shrink: 0;
+}
+
+body.light-mode .back-portal-btn,
+body:not(.dark-mode) .back-portal-btn {
+  background-color: #f8fafc;
+}
+
+.back-portal-btn:hover {
+  background-color: rgba(49, 151, 149, 0.16);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  transform: translateX(-2px);
+}
+
+/* กรอบโลโก้ทรงสี่เหลี่ยมมุมมนขยายเต็มกรอบ */
+.logo-frame.app-logo-wrapper {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: border-color 0.65s ease, box-shadow 0.65s ease;
+}
+
+.app-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+  padding: 0;
+  transform: scale(1.65);
+}
+
+.fallback-icon {
+  display: inline-block;
+  color: var(--primary-color, #319795);
+  font-size: 1.35rem;
+}
+
+.nav-title-group h1.header-title {
+  font-size: 1.06rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  line-height: 1.25;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  transition: color 0.65s ease;
+}
+
+.title-icon {
+  font-size: 1.1rem;
+  color: var(--primary-color);
+}
+
+.nav-subtitle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.nav-subtitle-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  box-shadow: 0 0 8px var(--primary-color);
+  flex-shrink: 0;
+}
+
+.nav-title-group p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 400;
+  margin: 0;
+  transition: color 0.65s ease;
+}
+
+/* กลุ่มปุ่มนำทางด้านขวา */
+.nav-actions.admin-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nav-pill-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 400;
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.35;
+  transition: transform 0.2s ease, background-color 0.65s ease, color 0.65s ease, border-color 0.65s ease;
+}
+
+body.light-mode .nav-pill-btn,
+body:not(.dark-mode) .nav-pill-btn {
+  background-color: #f8fafc;
+}
+
+.nav-pill-btn:hover {
+  border-color: var(--primary-color);
+  background-color: rgba(49, 151, 149, 0.14);
+  transform: translateY(-1px);
+}
+
+.nav-pill-btn.btn-links i { color: #f1c40f; }
+.nav-pill-btn.btn-storage i { color: #38bdf8; }
+.nav-pill-btn.btn-settings i { color: var(--primary-color); }
+
+/* ปุ่มโปรไฟล์ / ออกจากระบบ ทรงแคปซูลสีฟ้า */
+.user-profile-pill {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background-color: rgba(56, 189, 248, 0.14);
+  border: 1.5px solid #38bdf8;
+  color: #38bdf8;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.65s ease, color 0.65s ease, border-color 0.65s ease, box-shadow 0.4s ease;
+  line-height: 1.35;
+}
+
+.user-profile-pill i {
+  color: #38bdf8;
+  font-size: 0.92rem;
+}
+
+.user-profile-pill:hover {
+  background-color: rgba(56, 189, 248, 0.24);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
+  transform: translateY(-1px);
+}
+
+body.light-mode .user-profile-pill,
+body:not(.dark-mode) .user-profile-pill {
+  background-color: rgba(2, 132, 199, 0.08);
+  border-color: #0284c7;
+  color: #0284c7;
+}
+
+body.light-mode .user-profile-pill i,
+body:not(.dark-mode) .user-profile-pill i {
+  color: #0284c7;
+}
+
+/* ================= ชุดแถบแท็บเมนูด้านบนที่ล็อกติดกับหน้าจอ ================= */
+html body div#fixedTopControls {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  background-color: rgba(11, 17, 26, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 1040 !important;
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+  transition: var(--theme-transition);
+}
+
+body.light-mode div#fixedTopControls,
+body:not(.dark-mode) div#fixedTopControls {
+  background-color: rgba(244, 247, 246, 0.92) !important;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+html body div#fixedTopControls > .fixed-controls-inner {
+  width: 100% !important;
+  max-width: 1220px !important;
+  margin: 0 auto !important;
+  padding: 10px 18px !important;
+  box-sizing: border-box;
+}
+
+/* ================= Admin Modern Tabs ================= */
+.admin-tab-container {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  padding: 6px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  width: 100%;
+  box-sizing: border-box;
+  transition: var(--theme-transition);
+}
+
+.admin-tab-btn {
+  flex: 1;
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: transform 0.18s ease, background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+  white-space: nowrap;
+}
+
+.admin-tab-btn:hover:not(.active) {
+  background: rgba(49, 151, 149, 0.1);
+  color: var(--text-heading);
+}
+
+.admin-tab-btn.active {
+  background: var(--primary-color);
+  color: #ffffff;
+  font-weight: 500;
+  box-shadow: 0 4px 14px var(--primary-glow);
+}
+
+/* ================= Layout แท็บ การ์ด และตาราง ================= */
+#usersTabSection,
+#newsTabSection,
+#configTabSection {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.section-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--primary-color);
+  border-radius: 16px;
+  padding: 14px 18px;
+  box-shadow: var(--shadow-card);
+  transition: var(--theme-transition);
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.section-header-bar h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.section-header-bar h3 i {
+  color: var(--primary-color);
+}
+
+.users-count-badge {
+  font-size: 0.76rem;
+  background: rgba(49, 151, 149, 0.16);
+  color: var(--primary-color);
+  border: 1px solid rgba(49, 151, 149, 0.35);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.btn-refresh {
+  background: var(--primary-color);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.84rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px var(--primary-glow);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.btn-refresh:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* ================= แถบกลุ่มสิทธิ์สำเร็จรูป (Permission Templates Bar) ================= */
+.templates-panel-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-card);
+  transition: var(--theme-transition);
+}
+
+.templates-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.templates-panel-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.templates-bar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 9px;
+}
+
+.perm-template-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid;
+  border-radius: 12px;
+  padding: 9px 12px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.perm-template-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.perm-template-chip-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+
+.perm-template-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.perm-template-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.perm-template-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.perm-template-chip-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-edit-template,
+.btn-delete-template {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  transition: all 0.15s ease;
+}
+
+.btn-edit-template:hover {
+  color: #f1c40f;
+  border-color: #f1c40f;
+  background: rgba(241, 196, 15, 0.15);
+}
+
+.btn-delete-template:hover {
+  color: #fc8181;
+  border-color: #e53e3e;
+  background: rgba(229, 62, 62, 0.15);
+}
+
+/* ================= แถบค้นหา, กรอง และ Bulk Action Bar ================= */
+.users-toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.users-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+}
+
+.users-search-box i {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  pointer-events: none;
+}
+
+.users-search-box .custom-input {
+  padding-left: 36px;
+}
+
+.bulk-action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  transition: var(--theme-transition);
+}
+
+body.light-mode .bulk-action-bar,
+body:not(.dark-mode) .bulk-action-bar {
+  background: rgba(2, 132, 199, 0.08);
+  border-color: rgba(2, 132, 199, 0.35);
+}
+
+/* ================= ตารางรายชื่อผู้ใช้งาน ================= */
+.admin-card-wrapper {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+  transition: var(--theme-transition);
+}
+
+.admin-table {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.88rem;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+  vertical-align: middle;
+  transition: var(--theme-transition);
+}
+
+.admin-table th {
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text-heading);
+  font-weight: 500;
+}
+
+body.light-mode .admin-table th,
+body:not(.dark-mode) .admin-table th {
+  background: #edf2f7;
+  color: #1a202c;
+}
+
+.admin-table tbody tr:hover {
+  background: rgba(49, 151, 149, 0.06);
+}
+
+.table-loading-text {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 24px !important;
+}
+
+/* Role Badges & Summary Pill */
+.role-badge {
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.role-badge.admin {
+  background: rgba(241, 196, 15, 0.16);
+  color: #f1c40f;
+  border: 1px solid rgba(241, 196, 15, 0.4);
+}
+
+body.light-mode .role-badge.admin,
+body:not(.dark-mode) .role-badge.admin {
+  color: #b7791f;
+  background: rgba(241, 196, 15, 0.22);
+}
+
+.role-badge.inspector {
+  background: rgba(49, 151, 149, 0.16);
+  color: var(--primary-color);
+  border: 1px solid rgba(49, 151, 149, 0.4);
+}
+
+.perm-summary-pill {
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+}
+
+/* Dropdown เปลี่ยนกลุ่มสิทธิ์ด่วนในแต่ละแถว */
+.quick-row-tpl-select {
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.78rem;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(49, 151, 149, 0.45);
+  background: var(--input-bg);
+  color: var(--text-heading);
+  cursor: pointer;
+  outline: none;
+  max-width: 175px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.quick-row-tpl-select:hover,
+.quick-row-tpl-select:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(49, 151, 149, 0.2);
+}
+
+/* Action Buttons */
+.btn-action-sm {
+  border: none;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-family: 'Kanit', sans-serif;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1.2;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.btn-action-sm:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.btn-approve { background: #38a169; color: #fff; }
+.btn-reject { background: #e53e3e; color: #fff; }
+.btn-promote { background: #d69e2e; color: #fff; }
+.btn-demote { background: #718096; color: #fff; }
+.btn-delete { background: #e53e3e; color: #fff; }
+
+/* ================= Modals ไดนามิก (ตั้งค่าสิทธิ์ / สร้างกลุ่มสิทธิ์ / เพิ่มสิทธิ์ / ระงับบัญชี) ================= */
+.admin-dynamic-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.admin-dynamic-dialog {
+  background: var(--modal-bg, #1a202c);
+  border: 1px solid var(--border-strong, #2d3748);
+  border-radius: 16px;
+  width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 20px;
+  color: var(--text-main, #e2e8f0);
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
+  font-family: 'Kanit', sans-serif;
+  box-sizing: border-box;
+}
+
+.admin-dynamic-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 10px;
+}
+
+.admin-dynamic-header h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--text-heading);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-dynamic-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f43f5e;
+  color: #ffffff;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.admin-dynamic-close:hover {
+  background: #e11d48;
+  transform: scale(1.08);
+}
+
+.admin-dynamic-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--border-color);
+  padding-top: 12px;
+}
+
+.btn-modal-cancel {
+  background: #4a5568;
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: 'Kanit', sans-serif;
+}
+
+.btn-modal-save {
+  background: var(--primary-color, #319795);
+  color: #fff;
+  border: none;
+  padding: 8px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  font-family: 'Kanit', sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-modal-save:hover {
+  filter: brightness(1.08);
+}
+
+/* กล่องตั้งค่าด่วนใน Modal */
+.quick-apply-box {
+  background: var(--card-sub-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.quick-apply-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.quick-apply-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ปุ่มแคปซูลขนาดเล็ก */
+.mini-pill-btn {
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-family: 'Kanit', sans-serif;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border-color);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.mini-pill-btn:hover {
+  transform: translateY(-1px);
+  opacity: 0.92;
+}
+
+.mini-pill-btn.info {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.mini-pill-btn.primary {
+  background: rgba(49, 151, 149, 0.2);
+  color: var(--primary-color);
+  border-color: rgba(49, 151, 149, 0.45);
+}
+
+.mini-pill-btn.muted {
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--text-main);
+  border-color: var(--border-color);
+}
+
+/* การ์ดเลือกระบบในขั้นที่ 1 */
+.toggle-system-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--card-sub-bg);
+  border: 1px solid var(--border-color);
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.toggle-system-card.active {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: var(--text-heading);
+}
+
+/* กล่องแต่ละโมดูลในขั้นที่ 2 */
+.module-perm-box {
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--card-sub-bg);
+  padding: 12px;
+  transition: all 0.15s ease;
+}
+
+.module-perm-box.active {
+  border-color: rgba(49, 151, 149, 0.45);
+  opacity: 1;
+}
+
+.module-perm-box.inactive {
+  opacity: 0.6;
+}
+
+/* แถวสิทธิ์ย่อย + สวิตช์ modern-switch */
+.perm-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--modal-list-bg);
+  border: 1px solid var(--border-color);
+  padding: 8px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.perm-switch-row.disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+input[type="checkbox"].modern-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #4a5568;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease;
+  outline: none;
+  margin: 0;
+}
+
+input[type="checkbox"].modern-switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease;
+}
+
+input[type="checkbox"].modern-switch:checked {
+  background: var(--primary-color, #319795);
+}
+
+input[type="checkbox"].modern-switch:checked::before {
+  transform: translateX(18px);
+}
+
+input[type="checkbox"].modern-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Master Room Chips */
+.room-chip {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.room-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(49, 151, 149, 0.25);
+}
+
+.delete-master-room-btn {
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.delete-master-room-btn:hover {
+  opacity: 0.85;
+  transform: scale(1.15);
+}
+
+/* ================= Cards & Forms (News & Config) ================= */
+.news-management-section {
+  margin-bottom: 24px;
+}
+
+.news-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+  transition: var(--theme-transition);
+}
+
+.news-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.news-card-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.news-card-header h3 i {
+  color: var(--primary-color);
+}
+
+.btn-reset-form {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.82rem;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.news-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.form-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.form-group.flex-2 { flex: 2; min-width: 220px; }
+.form-group.flex-1 { flex: 1; min-width: 180px; }
+
+.form-group label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.custom-input {
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.9rem;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
+  color: var(--text-heading);
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+  transition: background-color 0.65s ease, color 0.65s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.custom-input:focus {
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 3px rgba(49, 151, 149, 0.2);
+}
+
+.custom-badge-input {
+  margin-top: 6px;
+}
+
+.image-attachment-box {
+  background: var(--card-sub-bg);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  padding: 14px;
+  box-sizing: border-box;
+}
+
+.attachment-label {
+  font-size: 0.85rem;
+  color: var(--primary-color);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.attachment-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upload-or-divider {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.upload-or-divider span {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.btn-file-upload {
+  background: rgba(49, 151, 149, 0.16);
+  border: 1px solid rgba(49, 151, 149, 0.4);
+  color: var(--primary-color);
+  padding: 7px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.83rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.image-preview-wrapper {
+  position: relative;
+  margin-top: 10px;
+  max-width: 100%;
+}
+
+.image-preview-wrapper img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+}
+
+.image-preview-wrapper button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(229, 62, 62, 0.92);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.btn-submit-news {
+  background: var(--primary-color);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 14px var(--primary-glow);
+}
+
+.current-news-container {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.current-news-container h4 {
+  margin: 0 0 12px 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.admin-news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.news-loading-text {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ================= Storage Modal ================= */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.modal-overlay.active {
+  display: flex !important;
+}
+
+.modal-card {
+  background: var(--modal-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px;
+  color: var(--text-main);
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.modal-header h3 {
+  margin: 0;
+  color: var(--text-heading);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.05rem;
+}
+
+.modal-close-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background-color: #f43f5e;
+  color: #ffffff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.modal-body {
+  flex-grow: 1;
+  overflow-y: auto !important;
+  font-size: 0.9rem;
+}
+
+.storage-info-card {
+  background: var(--card-sub-bg);
+  border: 1px solid var(--border-color);
+  padding: 14px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+
+.storage-info-card p {
+  margin: 0 0 8px 0;
+  display: flex;
+  justify-content: space-between;
+}
+
+.storage-info-card p:last-child {
+  margin-bottom: 0;
+}
+
+.text-danger { color: #e53e3e; }
+.text-success { color: var(--primary-color); }
+
+.progress-bar-bg {
+  width: 100%;
+  background: rgba(148, 163, 184, 0.25);
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.progress-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--primary-color);
+  transition: width 0.4s ease-in-out;
+}
+
+.storage-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin: 0;
+  text-align: center;
+}
+
+/* 📱 Mobile Specific Adjustment (< 640px) */
+@media (max-width: 640px) {
+  html body header.top-navbar#appTopHeader {
+    padding: 10px 14px;
+  }
+
+  .logo-frame.app-logo-wrapper {
+    width: 40px;
+    height: 40px;
+  }
+
+  .nav-title-group h1.header-title {
+    font-size: 0.95rem;
+  }
+
+  .nav-pill-btn {
+    padding: 5px 11px;
+    font-size: 0.8rem;
+  }
+
+  .user-profile-pill {
+    padding: 5px 12px;
+    font-size: 0.8rem;
+  }
+
+  .admin-container {
+    padding: 0 10px 60px 10px;
+    margin: 12px auto;
+  }
+
+  html body div#fixedTopControls > .fixed-controls-inner {
+    padding: 8px 10px !important;
+  }
+
+  .admin-tab-container {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 5px;
+    gap: 5px;
+    border-radius: 14px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-tab-btn {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    font-size: 0.83rem;
+  }
+
+  .users-search-box,
+  #userStatusFilter {
+    width: 100% !important;
+    min-width: 100% !important;
+  }
+
+  .bulk-action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .form-group.flex-2,
+  .form-group.flex-1 {
+    min-width: 100%;
+  }
+}
+
+/* ☀️ Light Mode Overrides */
+body.light-mode .room-chip,
+body:not(.dark-mode) .room-chip {
+  color: #0f766e !important;
+  background: rgba(49, 151, 149, 0.12) !important;
+}

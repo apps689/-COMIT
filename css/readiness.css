@@ -1,0 +1,901 @@
+@import url('https://fonts.googleapis.com/css2?family=TH+Sarabun+New:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+:root {
+  --primary-color: #319795;
+  --primary-hover: #2c7a7b;
+  --primary-glow: rgba(49, 151, 149, 0.28);
+  --accent-blue: #38bdf8;
+  --bg-body: #0b111a;
+  --bg-gradient: radial-gradient(circle at 15% 0%, rgba(49, 151, 149, 0.12) 0%, transparent 45%),
+                 radial-gradient(circle at 85% 5%, rgba(56, 189, 248, 0.1) 0%, transparent 42%),
+                 linear-gradient(180deg, #0b111a 0%, #111827 100%);
+  --card-bg: #1e2330;
+  --card-sub-bg: rgba(0, 0, 0, 0.25);
+  --border-color: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-heading: #ffffff;
+  --text-main: #e2e8f0;
+  --text-muted: #a0aec0;
+  --modal-bg: #1a202c;
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+body.light-mode {
+  --bg-body: #f4f7f6;
+  --bg-gradient: linear-gradient(180deg, #f4f7f6 0%, #edf2f7 100%);
+  --card-bg: #ffffff;
+  --card-sub-bg: #f8fafc;
+  --border-color: rgba(0, 0, 0, 0.09);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --text-heading: #1a202c;
+  --text-main: #2d3748;
+  --text-muted: #718096;
+  --modal-bg: #ffffff;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(160, 174, 192, 0.3);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(160, 174, 192, 0.5);
+}
+
+@media screen {
+  html,
+  body {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+body {
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif;
+  font-feature-settings: "liga" 1, "calt" 1;
+  background-color: var(--bg-body);
+  background-image: var(--bg-gradient);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ================= Impersonation Banner ================= */
+#impersonationBanner,
+.impersonation-banner {
+  flex-shrink: 0;
+  width: 100%;
+  z-index: 1000;
+  font-family: 'Kanit', sans-serif;
+}
+
+/* ================= Top Navigation Bar (สไตล์เดียวกับหน้าปฏิทินและหน้าหลัก) ================= */
+.top-navbar {
+  flex-shrink: 0;
+  background: rgba(11, 17, 26, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-color);
+  padding: 10px 22px;
+  z-index: 100;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  font-family: 'Kanit', sans-serif;
+  width: 100%;
+}
+
+body.light-mode .top-navbar {
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.nav-container {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.back-portal-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  text-decoration: none;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+body.light-mode .back-portal-btn {
+  background: #f8fafc;
+}
+
+.back-portal-btn:hover {
+  background: rgba(49, 151, 149, 0.16);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  transform: translateX(-2px);
+}
+
+.logo-frame {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.navbar-app-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.65);
+}
+
+.logo-frame .fallback-icon {
+  color: var(--primary-color, #319795);
+  font-size: 1.3rem;
+}
+
+.nav-title-group h1 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  line-height: 1.25;
+}
+
+.nav-subtitle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.nav-subtitle-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  box-shadow: 0 0 8px var(--primary-color);
+  flex-shrink: 0;
+}
+
+.nav-title-group p {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ปุ่มคำสั่งบนแถบเมนู */
+.btn-nav,
+.btn-new-form,
+.btn-save-doc,
+.btn-history-doc,
+.btn-delete-current,
+.btn-print {
+  padding: 7px 13px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 0.84rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: 'Kanit', sans-serif;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.btn-new-form {
+  background: rgba(56, 161, 105, 0.16);
+  color: #68d391;
+  border-color: rgba(56, 161, 105, 0.42);
+}
+
+body.light-mode .btn-new-form {
+  background: rgba(22, 163, 74, 0.1);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+.btn-new-form:hover {
+  background: #38a169;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btn-history-doc {
+  background: rgba(221, 107, 32, 0.16);
+  color: #f6ad55;
+  border-color: rgba(221, 107, 32, 0.42);
+}
+
+body.light-mode .btn-history-doc {
+  background: rgba(234, 88, 12, 0.1);
+  color: #c2410c;
+  border-color: rgba(234, 88, 12, 0.35);
+}
+
+.btn-history-doc:hover {
+  background: #dd6b20;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btn-save-doc {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+body.light-mode .btn-save-doc {
+  background: rgba(2, 132, 199, 0.1);
+  color: #0284c7;
+  border-color: rgba(2, 132, 199, 0.35);
+}
+
+.btn-save-doc:hover {
+  background: #0284c7;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btn-delete-current {
+  background: rgba(229, 62, 62, 0.16);
+  color: #fc8181;
+  border-color: rgba(229, 62, 62, 0.42);
+}
+
+body.light-mode .btn-delete-current {
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+.btn-delete-current:hover {
+  background: #e53e3e;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btn-print {
+  background: var(--primary-color);
+  color: #ffffff;
+  box-shadow: 0 4px 14px var(--primary-glow);
+}
+
+.btn-print:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px var(--primary-glow);
+}
+
+/* ปุ่มตั้งค่าระบบทรงแคปซูล */
+.nav-settings-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.84rem;
+  font-weight: 400;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+body.light-mode .nav-settings-btn {
+  background: #f8fafc;
+}
+
+.nav-settings-btn:hover {
+  border-color: var(--primary-color);
+  background: rgba(49, 151, 149, 0.12);
+  transform: translateY(-1px);
+}
+
+/* ================= Modal Pop-up (รายการที่บันทึกไว้ & Settings) ================= */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 1000;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.modal-content {
+  background: var(--modal-bg);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+  width: 100%;
+  max-width: 600px;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Kanit', sans-serif;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.modal-header h3 {
+  color: var(--text-heading) !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-header button {
+  color: var(--text-muted);
+  transition: color 0.15s ease;
+}
+
+.modal-header button:hover {
+  color: var(--text-heading);
+}
+
+.modal-body {
+  overflow-y: auto;
+  flex: 1;
+  padding-right: 4px;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: #f8fafc;
+  color: #1a202c;
+}
+
+.btn-action-sm {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 500;
+  margin-left: 4px;
+  font-family: 'Kanit', sans-serif;
+  transition: filter 0.15s ease;
+}
+
+.btn-action-sm:hover {
+  filter: brightness(1.08);
+}
+
+.btn-load {
+  background: var(--primary-color);
+  color: #ffffff;
+}
+
+.btn-delete-sm {
+  background: #e53e3e;
+  color: #ffffff;
+}
+
+/* ================= Paper Viewport (เลื่อนเฉพาะส่วนดูกระดาษ แถบเมนูบนตรึงอยู่กับที่) ================= */
+.paper-viewport {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 22px 14px 44px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+/* ============================================================================
+   PAPER DOCUMENT AREA (A4 FRAME) — คงรูปแบบต้นฉบับสำหรับพิมพ์ทั้งหมด 100%
+   ============================================================================ */
+.page-wrapper {
+  width: 800px;
+  max-width: 800px;
+  margin: 0 auto !important;
+  background: #ffffff;
+  color: #000000;
+  padding: 45px 50px 60px 50px;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+body.light-mode .page-wrapper {
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+/* Header Sections */
+.doc-header {
+  text-align: center;
+  position: relative;
+  margin-bottom: 15px;
+}
+
+.doc-logo {
+  position: absolute;
+  left: 25px;
+  top: -10px;
+  width: 95px;
+  height: 95px;
+  object-fit: contain;
+}
+
+.doc-title {
+  font-size: 16pt;
+  font-weight: bold;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.doc-info-row, 
+.doc-info-row-single {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 16pt;
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.doc-info-row-single { margin-bottom: 12px; }
+
+.doc-notice {
+  font-size: 16pt;
+  margin-bottom: 14px;
+  line-height: 1.4;
+}
+
+.doc-notice strong { font-weight: bold; }
+
+/* ช่องกรอกข้อมูลส่วนหัว */
+.input-header {
+  border: none !important;
+  border-bottom: 1px dotted #000 !important;
+  outline: none;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif;
+  font-size: 16pt !important;
+  font-weight: bold !important;
+  background: transparent;
+  padding: 0;
+  text-align: center !important;
+  -webkit-appearance: none;
+  border-radius: 0;
+}
+
+.term-field { width: 50px; }
+.year-field { width: 110px; margin-right: 8px; }
+.room-field { width: 110px; }
+
+/* TABLE DESIGN */
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 15px;
+  font-size: 16pt;
+  table-layout: fixed !important;
+}
+
+.doc-table th, 
+.doc-table td {
+  border: 1px solid #000;
+  padding: 0 !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+  height: 36px;
+  word-wrap: break-word;
+}
+
+.doc-table th {
+  font-weight: bold;
+  background-color: #ffffff;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+.doc-table td.col-item {
+  text-align: left !important;
+  padding-left: 8px !important;
+}
+
+.doc-table .input-doc,
+.doc-table .item-qty,
+.doc-table .item-usable,
+.doc-table .item-damaged,
+.doc-table .item-remark,
+.doc-table .input-doc-text {
+  border: none !important;
+  outline: none !important;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif !important;
+  font-size: 16pt !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  line-height: 34px !important;
+  box-sizing: border-box !important;
+  display: block !important;
+  -webkit-appearance: none;
+  border-radius: 0;
+}
+
+.doc-table input[type=number]::-webkit-inner-spin-button, 
+.doc-table input[type=number]::-webkit-outer-spin-button { 
+  -webkit-appearance: none; 
+  margin: 0; 
+}
+.doc-table input[type=number] {
+  -moz-appearance: textfield;
+}
+
+/* Extra Lines Section */
+.section-extra {
+  margin-top: 10px;
+  font-size: 16pt;
+}
+
+.extra-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.extra-label { white-space: nowrap; }
+
+.dotted-line-input {
+  flex: 1;
+  border: none !important;
+  border-bottom: 1px dotted #000 !important;
+  outline: none;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif;
+  font-size: 16pt !important;
+  background: transparent;
+  padding: 0 2px;
+  height: 24px;
+  -webkit-appearance: none;
+  border-radius: 0;
+}
+
+.dotted-line-input.full-width {
+  width: 100%;
+  margin-top: 8px;
+  display: block;
+  height: 24px;
+}
+
+/* SIGN SECTION */
+.sign-section {
+  margin-top: 60px;
+  float: right;
+  width: 250px;
+  font-size: 16pt;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif;
+}
+
+.sign-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.sign-label {
+  white-space: nowrap;
+  margin-right: 4px;
+}
+
+.sign-space-line {
+  display: inline-block;
+  width: 180px;
+  border-bottom: 1px dotted #000;
+  height: 24px;
+}
+
+.role-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 2px;
+  margin-bottom: 4px;
+}
+
+.name-bracket-wrap {
+  width: 180px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 16pt;
+  white-space: nowrap;
+}
+
+.bracket-char {
+  font-size: 16pt !important;
+  line-height: 1 !important;
+  user-select: none;
+}
+
+.input-inline-wrap {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+  position: relative;
+  min-width: 5px;
+}
+
+.name-mirror {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre;
+  font-size: 16pt !important;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif;
+  padding: 0 !important;
+  margin: 0 !important;
+  line-height: 1.2;
+}
+
+.sign-name-clean {
+  grid-area: 1 / 1;
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  outline: none !important;
+  text-align: center !important;
+  font-size: 16pt !important;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  -webkit-appearance: none;
+  border-radius: 0;
+}
+
+.sign-line-input {
+  width: 180px !important;
+  border: none !important;
+  border-bottom: 1px dotted #000 !important;
+  text-align: center !important;
+  font-size: 16pt !important;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', sans-serif;
+  background: transparent;
+  outline: none;
+  padding: 0;
+  -webkit-appearance: none;
+  border-radius: 0;
+}
+
+.role-text { 
+  width: 180px; 
+  text-align: center !important; 
+  font-size: 16pt; 
+}
+
+.clear-both { clear: both; }
+
+/* Mobile Optimization */
+@media screen and (max-width: 820px) {
+  .top-navbar {
+    padding: 8px 12px;
+  }
+
+  .nav-title-group h1 {
+    font-size: 0.94rem;
+  }
+
+  .nav-subtitle-row {
+    display: none;
+  }
+
+  .logo-frame {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .back-portal-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .nav-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .btn-print {
+    grid-column: span 2;
+  }
+
+  .nav-settings-btn {
+    justify-content: center;
+  }
+
+  .paper-viewport {
+    padding: 12px 6px 28px;
+  }
+
+  .page-wrapper {
+    min-width: 780px;
+    transform-origin: top center;
+    zoom: 0.45;
+  }
+}
+
+@media screen and (max-width: 420px) {
+  .page-wrapper {
+    zoom: 0.42;
+  }
+}
+
+/* PRINT STYLESHEET (ซ่อนเลขหน้า 1/1 และซ่อน Header/Footer เบราว์เซอร์) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0; /* ตัดการแสดงเลขหน้า 1/1 และหัว/ท้ายกระดาษออกโดยสมบูรณ์ */
+  }
+
+  html, body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    background: #fff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+
+  #impersonationBanner,
+  .impersonation-banner,
+  .top-navbar,
+  .app-header, 
+  .modal-backdrop, 
+  .no-print, 
+  #autoRoomSelect,
+  #settingsModal,
+  .loading-overlay { 
+    display: none !important; 
+    height: 0 !important;
+  }
+
+  .paper-viewport {
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  .page-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+    margin: 0 !important;
+    padding: 12mm 15mm !important; /* จัดระยะขอบภายในกระดาษแทน */
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    zoom: 1 !important;
+    transform: none !important;
+    page-break-after: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .doc-logo {
+    width: 90px !important;
+    height: 90px !important;
+    top: 5px !important;
+    left: 20px !important;
+  }
+
+  .doc-table {
+    page-break-inside: avoid !important;
+    margin-bottom: 10px !important;
+  }
+
+  .doc-table tr, .doc-table td, .doc-table th {
+    page-break-inside: avoid !important;
+  }
+
+  .section-extra {
+    page-break-inside: avoid !important;
+  }
+
+  .sign-section {
+    page-break-inside: avoid !important;
+    margin-top: 30px !important;
+  }
+
+  .clear-both {
+    clear: both !important;
+  }
+
+  .input-header, .dotted-line-input, .sign-line-input, .sign-space-line {
+    border-bottom: 1px dotted #000 !important;
+  }
+
+  .sign-name-clean {
+    display: none !important;
+  }
+
+  .name-mirror {
+    visibility: visible !important;
+  }
+}

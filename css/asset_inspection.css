@@ -1,0 +1,1062 @@
+@import url('https://fonts.googleapis.com/css2?family=TH+Sarabun+New:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+/* ============================================================================
+   สไตล์สำหรับระบบตรวจนับครุภัณฑ์ประจำปีการศึกษา (css/asset_inspection.css)
+   - ดีไซน์แถบเมนู ปุ่มตั้งค่า และปุ่มโปรไฟล์/ออกจากระบบเหมือนหน้า index.html
+   - กรอบโลโก้ทรงสี่เหลี่ยมมุมมนและขยายขนาดโลโก้ให้เต็มกรอบ
+   - รองรับธีมมืด / สว่าง และสีหลัก (--primary-color)
+   - รูปแบบกระดาษ A4 / PDF เหมือนหน้าแบบตรวจสอบความพร้อมของห้องเรียน (readiness)
+   ============================================================================ */
+
+:root {
+  --primary-color: #319795;
+  --primary-hover: #2c7a7b;
+  --primary-glow: rgba(49, 151, 149, 0.28);
+  --accent-blue: #38bdf8;
+  --bg-body: #0b111a;
+  --bg-gradient: radial-gradient(circle at 15% 0%, rgba(49, 151, 149, 0.12) 0%, transparent 45%),
+                 radial-gradient(circle at 85% 5%, rgba(56, 189, 248, 0.1) 0%, transparent 42%),
+                 linear-gradient(180deg, #0b111a 0%, #111827 100%);
+  --card-bg: #1e2330;
+  --card-sub-bg: rgba(0, 0, 0, 0.25);
+  --border-color: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-heading: #ffffff;
+  --text-main: #e2e8f0;
+  --text-muted: #a0aec0;
+  --modal-bg: #1a202c;
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(49, 151, 149, 0.45);
+}
+
+body.light-mode {
+  --bg-body: #f4f7f6;
+  --bg-gradient: linear-gradient(180deg, #f4f7f6 0%, #edf2f7 100%);
+  --card-bg: #ffffff;
+  --card-sub-bg: #f8fafc;
+  --border-color: rgba(0, 0, 0, 0.09);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --text-heading: #1a202c;
+  --text-main: #2d3748;
+  --text-muted: #718096;
+  --modal-bg: #ffffff;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(49, 151, 149, 0.45);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.25);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(160, 174, 192, 0.3);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(160, 174, 192, 0.5);
+}
+
+body {
+  font-family: 'Kanit', sans-serif;
+  background-color: var(--bg-body);
+  background-image: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--text-main);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ================= Impersonation Banner ================= */
+#impersonationBanner,
+.impersonation-banner {
+  width: 100%;
+  z-index: 1000;
+  font-family: 'Kanit', sans-serif;
+}
+
+/* ================= Top Navigation Bar (สไตล์หน้า index.html) ================= */
+.top-navbar {
+  background: rgba(11, 17, 26, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-color);
+  padding: 12px 22px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+body.light-mode .top-navbar {
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.nav-container {
+  max-width: 1260px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.back-portal-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+body.light-mode .back-portal-btn {
+  background: #f8fafc;
+}
+
+.back-portal-btn:hover {
+  background: rgba(49, 151, 149, 0.16);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  transform: translateX(-2px);
+}
+
+.logo-frame {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.app-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.65);
+}
+
+.nav-title-group h1 {
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  line-height: 1.25;
+}
+
+.nav-subtitle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.nav-subtitle-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  box-shadow: 0 0 8px var(--primary-color);
+}
+
+.nav-title-group p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nav-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  transition: all 0.2s ease;
+}
+
+body.light-mode .nav-icon-btn {
+  background: #f8fafc;
+}
+
+.nav-icon-btn:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  background: rgba(49, 151, 149, 0.12);
+}
+
+/* ปุ่มตั้งค่าระบบ (เหมือน .user-status-btn ใน index.html) */
+.nav-settings-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 400;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+body.light-mode .nav-settings-btn {
+  background: #f8fafc;
+}
+
+.nav-settings-btn:hover {
+  border-color: var(--primary-color);
+  background: rgba(49, 151, 149, 0.12);
+  transform: translateY(-1px);
+}
+
+/* ปุ่มโปรไฟล์ / ออกจากระบบ ทรงแคปซูลสีฟ้า (เหมือน .btn-login-nav ใน index.html) */
+.user-profile-pill {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1.5px solid #38bdf8;
+  color: #38bdf8;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  line-height: 1.35;
+}
+
+.user-profile-pill i {
+  color: #38bdf8;
+  font-size: 0.95rem;
+}
+
+.user-profile-pill:hover {
+  background: rgba(56, 189, 248, 0.24);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
+  transform: translateY(-1px);
+}
+
+body.light-mode .user-profile-pill {
+  background: rgba(2, 132, 199, 0.08);
+  border-color: #0284c7;
+  color: #0284c7;
+}
+
+body.light-mode .user-profile-pill i {
+  color: #0284c7;
+}
+
+body.light-mode .user-profile-pill:hover {
+  background: rgba(2, 132, 199, 0.16);
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.18);
+}
+
+/* ================= Main Layout ================= */
+.main-container {
+  max-width: 1260px;
+  margin: 24px auto 60px;
+  padding: 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ================= Buttons & Controls ================= */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 10px;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--primary-color);
+  color: #ffffff;
+  box-shadow: 0 4px 14px var(--primary-glow);
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 18px var(--primary-glow);
+}
+
+.btn-outline {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-main);
+  border-color: var(--border-color);
+}
+
+body.light-mode .btn-outline {
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--primary-color);
+  transform: translateY(-1px);
+}
+
+body.light-mode .btn-outline:hover:not(:disabled) {
+  background: #f8fafc;
+}
+
+.btn-danger {
+  background: rgba(229, 62, 62, 0.15);
+  color: #fc8181;
+  border-color: rgba(229, 62, 62, 0.35);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #e53e3e;
+  color: #ffffff;
+}
+
+.form-control {
+  width: 100%;
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text-heading);
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+body.light-mode .form-control {
+  background: #ffffff;
+  color: #1a202c;
+}
+
+.form-control:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(49, 151, 149, 0.2);
+}
+
+/* ================= Chips ================= */
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-family: 'Kanit', sans-serif;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+body.light-mode .chip-btn {
+  background: #f8fafc;
+}
+
+.chip-btn:hover {
+  border-color: var(--primary-color);
+  background: rgba(49, 151, 149, 0.15);
+  transform: translateY(-1px);
+}
+
+.chip-btn.selected {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+/* ================= Toolbar & Status Card ================= */
+.toolbar-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.toolbar-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.year-selector-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--card-sub-bg);
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+}
+
+.semester-pill {
+  background: rgba(49, 151, 149, 0.15);
+  color: var(--primary-color);
+  border: 1px solid rgba(49, 151, 149, 0.35);
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.83rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.action-buttons-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.permission-banner {
+  background: var(--card-sub-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+/* ================= Official Notes Card ================= */
+.notes-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--primary-color);
+  border-radius: 16px;
+  padding: 16px 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.notes-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.notes-header h3 {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.notes-list {
+  padding-left: 22px;
+  font-size: 0.87rem;
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* ================= Schedule Days & Slots Cards ================= */
+#scheduleDaysListContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.day-schedule-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.day-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.day-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 14px;
+}
+
+.slot-item-card {
+  background: var(--card-sub-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.slot-item-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--primary-color);
+}
+
+/* ================= Modals & Settings Modal Overlay ================= */
+.modal-backdrop,
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.modal-overlay.active {
+  display: flex !important;
+}
+
+.modal-box {
+  background: var(--modal-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.modal-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.modal-footer {
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* ================= Asset Table inside Modal 3 ================= */
+.asset-input-grid {
+  display: grid;
+  grid-template-columns: 2fr 85px 85px 85px 1.4fr;
+  gap: 9px;
+  align-items: end;
+}
+
+.asset-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.asset-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+
+.asset-data-table th {
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-heading);
+  font-weight: 500;
+  padding: 11px 9px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+body.light-mode .asset-data-table th {
+  background: #edf2f7;
+  color: #1a202c;
+}
+
+.asset-data-table td {
+  padding: 9px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.asset-data-table tbody tr:hover {
+  background: rgba(49, 151, 149, 0.07);
+}
+
+/* ============================================================================
+   A4 PRINT PREVIEW & SHEET STYLING — รูปแบบเดียวกับหน้าแบบตรวจสอบความพร้อมห้องเรียน
+   ============================================================================ */
+#printPreviewPaperViewport {
+  background: #141822;
+  padding: 20px 12px;
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 58vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.a4-sheet {
+  width: 800px;
+  max-width: 800px;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #000000;
+  padding: 45px 50px 55px 50px;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif;
+  font-feature-settings: "liga" 1, "calt" 1;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.35;
+  position: relative;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  page-break-after: always;
+  break-after: page;
+}
+
+.a4-sheet:last-child {
+  page-break-after: auto;
+  break-after: auto;
+}
+
+/* Header Sections — จัดสมดุลโลโก้ด้านซ้ายและแกนกึ่งกลางข้อความหัวกระดาษให้ตรงกันทุกบรรทัด */
+.a4-sheet .doc-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.a4-sheet .doc-logo {
+  width: 90px;
+  height: 90px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.a4-sheet .doc-header-content {
+  flex: 1;
+  text-align: center;
+}
+
+.a4-sheet .doc-title {
+  font-size: 16pt;
+  font-weight: bold;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.a4-sheet .doc-info-row,
+.a4-sheet .doc-info-row-single {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 16pt;
+  margin-bottom: 5px;
+  font-weight: bold;
+  flex-wrap: wrap;
+}
+
+.a4-sheet .doc-info-row-single {
+  margin-bottom: 0;
+}
+
+.a4-sheet .input-header {
+  display: inline-block;
+  border: none !important;
+  border-bottom: 1px dotted #000 !important;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif;
+  font-size: 16pt !important;
+  font-weight: bold !important;
+  background: transparent;
+  padding: 0 6px;
+  text-align: center !important;
+  line-height: 1.25;
+}
+
+.a4-sheet .term-field { min-width: 55px; margin-right: 6px; }
+.a4-sheet .year-field { min-width: 105px; }
+.a4-sheet .dept-field { min-width: 125px; margin-right: 6px; }
+.a4-sheet .room-field { min-width: 120px; }
+.a4-sheet .date-field { min-width: 185px; }
+
+.a4-sheet .doc-notice {
+  font-size: 16pt;
+  margin-bottom: 14px;
+  line-height: 1.4;
+}
+
+.a4-sheet .doc-notice strong {
+  font-weight: bold;
+}
+
+/* Table Design (เหมือน .doc-table ใน readiness.css) */
+.a4-sheet .doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 15px;
+  font-size: 16pt;
+  table-layout: fixed !important;
+}
+
+.a4-sheet .doc-table th,
+.a4-sheet .doc-table td {
+  border: 1px solid #000;
+  padding: 0 4px !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+  height: 36px;
+  word-wrap: break-word;
+}
+
+.a4-sheet .doc-table th {
+  font-weight: bold;
+  background-color: #ffffff;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+.a4-sheet .doc-table td.col-item {
+  text-align: left !important;
+  padding-left: 8px !important;
+}
+
+/* Extra Lines Section (เหมือน .section-extra ใน readiness.css) */
+.a4-sheet .section-extra {
+  margin-top: 10px;
+  font-size: 16pt;
+}
+
+.a4-sheet .extra-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.a4-sheet .extra-label {
+  white-space: nowrap;
+}
+
+.a4-sheet .dotted-line-value {
+  flex: 1;
+  display: inline-block;
+  border: none !important;
+  border-bottom: 1px dotted #000 !important;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif;
+  font-size: 16pt !important;
+  background: transparent;
+  padding: 0 4px;
+  min-height: 24px;
+  line-height: 1.25;
+}
+
+.a4-sheet .dotted-line-value.full-width {
+  width: 100%;
+  margin-top: 8px;
+  display: block;
+  min-height: 24px;
+}
+
+/* Sign Section (เหมือน .sign-section ใน readiness.css) */
+.a4-sheet .sign-section {
+  margin-top: 50px;
+  float: right;
+  width: 250px;
+  font-size: 16pt;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif;
+}
+
+.a4-sheet .sign-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.a4-sheet .sign-label {
+  white-space: nowrap;
+  margin-right: 4px;
+}
+
+.a4-sheet .sign-space-line {
+  display: inline-block;
+  width: 180px;
+  border-bottom: 1px dotted #000;
+  height: 24px;
+}
+
+.a4-sheet .role-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 2px;
+  margin-bottom: 4px;
+}
+
+.a4-sheet .name-bracket-wrap {
+  width: 180px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 16pt;
+  white-space: nowrap;
+}
+
+.a4-sheet .sign-name-value {
+  display: inline-block;
+  min-width: 110px;
+  text-align: center;
+  padding: 0 4px;
+}
+
+.a4-sheet .role-text {
+  width: 180px;
+  text-align: center !important;
+  font-size: 16pt;
+}
+
+.a4-sheet .sign-line-value {
+  display: inline-block;
+  width: 180px !important;
+  border-bottom: 1px dotted #000 !important;
+  text-align: center !important;
+  font-size: 16pt !important;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', sans-serif;
+  min-height: 24px;
+  line-height: 1.25;
+}
+
+.a4-sheet .clear-both {
+  clear: both;
+}
+
+#printAreaContainer {
+  display: none;
+}
+
+/* ================= PRINT STYLESHEET (ซ่อนเลขหน้า 1/1 และหัว/ท้ายเบราว์เซอร์) ================= */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html, body {
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #impersonationBanner,
+  .impersonation-banner,
+  .no-print,
+  .top-navbar,
+  .main-container,
+  .modal-backdrop,
+  .modal-overlay,
+  #settingsModal {
+    display: none !important;
+    height: 0 !important;
+  }
+
+  #printAreaContainer {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .a4-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+    margin: 0 !important;
+    padding: 12mm 15mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    zoom: 1 !important;
+    transform: none !important;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .a4-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .a4-sheet .doc-header {
+    gap: 12px !important;
+  }
+
+  .a4-sheet .doc-logo {
+    width: 82px !important;
+    height: 82px !important;
+  }
+
+  .a4-sheet .doc-table {
+    page-break-inside: avoid !important;
+    margin-bottom: 10px !important;
+  }
+
+  .a4-sheet .doc-table tr,
+  .a4-sheet .doc-table td,
+  .a4-sheet .doc-table th {
+    page-break-inside: avoid !important;
+  }
+
+  .a4-sheet .section-extra {
+    page-break-inside: avoid !important;
+  }
+
+  .a4-sheet .sign-section {
+    page-break-inside: avoid !important;
+    margin-top: 28px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .asset-input-grid {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .asset-input-grid > div:first-child,
+  .asset-input-grid > div:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .nav-title-group h1 {
+    font-size: 0.96rem;
+  }
+  .logo-frame {
+    width: 40px;
+    height: 40px;
+  }
+  .btn {
+    font-size: 0.82rem;
+    padding: 7px 11px;
+  }
+  .user-profile-pill {
+    font-size: 0.8rem;
+    padding: 5px 12px;
+  }
+}

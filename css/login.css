@@ -1,0 +1,299 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Kanit', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+  --bg-color: #0d0e12;
+  --text-main: #e0e6ed;
+  --card-bg: #181a20;
+  --modal-border: #2d323f;
+  --input-bg: #101216;
+  --textarea-read: #a0aec0;
+  --primary-green: #2ecc71;
+  --primary-hover: #27ae60;
+}
+
+body {
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-page-container {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  position: relative;
+}
+
+.back-to-main-btn {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  background: var(--card-bg);
+  color: var(--text-main);
+  border: 1px solid var(--modal-border);
+  border-radius: 30px;
+  padding: 8px 18px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease;
+}
+
+.back-to-main-btn:hover {
+  transform: translateX(-4px);
+  border-color: var(--primary-green);
+  color: var(--primary-green);
+}
+
+.login-card-full {
+  background-color: var(--card-bg);
+  border: 1px solid var(--modal-border);
+  border-radius: 24px;
+  padding: 32px 28px;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  text-align: center;
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.login-icon-circle {
+  width: 66px;
+  height: 66px;
+  background: rgba(46, 204, 113, 0.15);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+  color: var(--primary-green);
+  font-size: 2rem;
+}
+
+.login-icon-circle.register-icon {
+  background: rgba(52, 152, 219, 0.15);
+  color: #3498db;
+}
+
+.login-card-header h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.login-card-header p {
+  font-size: 0.88rem;
+  color: var(--textarea-read);
+  margin-bottom: 16px;
+}
+
+/* กล่องแจ้งเตือนสิทธิ์ */
+.approval-notice {
+  background-color: rgba(241, 196, 15, 0.12);
+  border: 1px solid rgba(241, 196, 15, 0.35);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  font-size: 0.84rem;
+  color: #f1c40f;
+  text-align: left;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.approval-notice i {
+  font-size: 1.1rem;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.approval-notice.warning {
+  background-color: rgba(231, 76, 60, 0.12);
+  border-color: rgba(231, 76, 60, 0.35);
+  color: #e74c3c;
+}
+
+.form-group {
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.88rem;
+  margin-bottom: 6px;
+  font-weight: 500;
+  color: var(--textarea-read);
+}
+
+.custom-input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--modal-border);
+  background-color: var(--input-bg);
+  color: #ffffff;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.custom-input:focus {
+  border-color: var(--primary-green);
+}
+
+.login-error-badge {
+  background-color: rgba(231, 76, 60, 0.15);
+  color: #e74c3c;
+  border: 1px solid rgba(231, 76, 60, 0.3);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 0.88rem;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.btn {
+  padding: 11px;
+  border-radius: 10px;
+  border: none;
+  font-size: 0.98rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background-color: var(--primary-green);
+  color: white;
+}
+
+.login-submit-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+  transition: all 0.2s ease;
+}
+
+.login-submit-btn:hover {
+  background-color: var(--primary-hover);
+  transform: translateY(-2px);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 20px 0;
+  color: var(--textarea-read);
+  font-size: 0.82rem;
+}
+
+.divider::before, .divider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid var(--modal-border);
+}
+
+.divider span {
+  padding: 0 10px;
+}
+
+.btn-google {
+  background-color: #ffffff;
+  color: #333333;
+  border: 1px solid #cbd5e0;
+  width: 100%;
+  padding: 11px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: all 0.2s ease;
+}
+
+.btn-google:hover {
+  background-color: #f8f9fa;
+  transform: translateY(-1px);
+}
+
+.switch-mode-box {
+  margin-top: 22px;
+  font-size: 0.9rem;
+  color: var(--textarea-read);
+}
+
+.switch-mode-box a {
+  color: var(--primary-green);
+  text-decoration: none;
+  font-weight: 500;
+  margin-left: 4px;
+}
+
+.switch-mode-box a:hover {
+  text-decoration: underline;
+}
+
+/* 📌 Modal Overlay Styling */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.modal-box {
+  background-color: var(--card-bg);
+  border: 1px solid var(--modal-border);
+  border-radius: 20px;
+  padding: 28px 24px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  animation: modalScale 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes modalScale {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
