@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>กำหนดการจัดกิจกรรมพัฒนาผู้เรียน (ทัศนศึกษา)</title>
+
+  <!-- Favicon Container (อัปเดตอัตโนมัติจากไฟล์กลาง site-branding.js และ SCHOOL_INFO) -->
+  <link rel="icon" id="dynamicFavicon" href="../assets/images/Gemini_Generated_Image_kwsv6jkwsv6jkwsv.jfif">
+  <link rel="shortcut icon" href="../assets/images/Gemini_Generated_Image_kwsv6jkwsv6jkwsv.jfif">
+  <link rel="apple-touch-icon" href="../assets/images/Gemini_Generated_Image_kwsv6jkwsv6jkwsv.jfif">
+
+  <!-- โหลดโลโก้และ Favicon จากไฟล์กลาง -->
+  <script type="module" src="../js/site-branding.js"></script>
+
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  
+  <!-- PDF.js สำหรับแสดงหน้าเอกสาร PDF บนหน้าเว็บได้ 100% ทุกอุปกรณ์ -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="../css/style-trip.css">
+</head>
+<body>
+
+  <!-- Top Navigation Bar (คลิกที่โลโก้เพื่อกลับหน้าหลัก Portal) -->
+  <header class="top-navbar">
+    <div class="nav-container">
+      <div class="nav-brand">
+        <a href="../index.html" style="display: flex; align-items: center; text-decoration: none;" title="กลับหน้าหลัก Portal">
+          <div class="logo-frame app-logo-wrapper">
+            <img 
+              id="appLogo"
+              src="../assets/images/Gemini_Generated_Image_kwsv6jkwsv6jkwsv.jfif"
+              alt="โลโก้ระบบ" 
+              class="app-logo" 
+              style="display: none;" 
+              onload="this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none';"
+              onerror="if(!this.dataset.retried && this.getAttribute('src') && !this.getAttribute('src').startsWith('../') && !this.getAttribute('src').startsWith('http') && !this.getAttribute('src').startsWith('data:')){ this.dataset.retried='1'; this.src='../' + this.getAttribute('src'); return; } this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+            >
+            <i class="fa-solid fa-bus fallback-icon"></i>
+          </div>
+        </a>
+
+        <div class="nav-title-group">
+          <h1>กำหนดการทัศนศึกษา</h1>
+          <div class="nav-subtitle-row">
+            <span class="nav-subtitle-dot"></span>
+            <p id="schoolNameDisplay">วิทยาลัยเทคโนโลยีพณิชยการอยุธยา</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <!-- ปุ่มใส่/เปลี่ยนไฟล์เอกสาร (แสดงเฉพาะ Admin) -->
+        <label id="adminUploadLabelBtn" for="directUploadPdfInput" class="btn btn-warning admin-only" style="display: none; cursor: pointer; margin: 0;">
+          <i class="fa-solid fa-file-arrow-up"></i> <span>ใส่ไฟล์เอกสาร</span>
+        </label>
+        <input type="file" id="directUploadPdfInput" accept=".pdf,.doc,.docx,.xls,.xlsx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display: none;">
+
+        <!-- ปุ่มจัดการหลังบ้าน (แสดงเฉพาะ Admin) -->
+        <button type="button" class="btn btn-outline admin-only" id="openAdminTripModalBtn" style="display: none;">
+          <i class="fa-solid fa-sliders"></i> <span>จัดการ</span>
+        </button>
+
+        <!-- ปุ่มตั้งค่าระบบ -->
+        <button type="button" class="nav-settings-btn" id="settingsBtn" title="ตั้งค่าระบบ">
+          <i class="fa-solid fa-gear" style="color: var(--primary-color, #319795);"></i> <span>ตั้งค่า</span>
+        </button>
+
+        <!-- ปุ่มโปรไฟล์ / เข้าสู่ระบบ / ออกจากระบบ ทรงแคปซูล -->
+        <a href="login.html" class="user-profile-pill" id="loginTriggerBtn" title="เข้าสู่ระบบ">
+          <i class="fa-solid fa-user-check"></i> <span id="userStatusText">เข้าสู่ระบบ</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-container">
+
+    <!-- 1. Toolbar & Document Header Card -->
+    <section class="toolbar-card">
+      <div class="toolbar-top-row">
+        <div>
+          <h2 style="font-size: 1.15rem; color: var(--text-heading); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <i class="fa-solid fa-file-lines" style="color: var(--primary-color, #319795);"></i>
+            <span>เอกสารและกำหนดการทัศนศึกษา</span>
+            <span id="docPageCountBadge" style="font-size: 0.82rem; color: var(--text-muted); font-weight: 400;"></span>
+            <span id="roleBadgeHeader" class="role-pill-badge"></span>
+          </h2>
+          <div id="headerFileNameText" style="font-size: 0.84rem; color: var(--text-muted); margin-top: 3px;">
+            เอกสารกำหนดการและยืนยันรับทราบสำหรับคณะครูและบุคลากร
+          </div>
+        </div>
+
+        <!-- ปุ่มแก้ไข / เพิ่มรายการแยกตามวัน (ซ่อนอัตโนมัติเมื่อใส่ไฟล์เอกสารไปแล้ว) -->
+        <button type="button" id="openEditDateRoomModalBtn" class="btn btn-primary admin-only" style="display: none;">
+          <i class="fa-solid fa-pen-to-square"></i> แก้ไข / เพิ่มกำหนดการแยกวัน
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. ส่วนแสดงกำหนดการแยกตามวัน + ไฟล์เอกสาร + ปุ่มรับทราบ -->
+    <section class="trip-card">
+      <!-- การ์ดแสดงกำหนดการแยกตามวันแบบกล่องๆ -->
+      <div id="scheduleDaysListContainer" style="display: none; flex-direction: column; gap: 16px; margin-bottom: 16px;"></div>
+
+      <!-- สถานะกำลังอ่านไฟล์ -->
+      <div id="pdfReadingLoader" class="ft-loader-box" style="display: none;">
+        <i class="fa-solid fa-spinner fa-spin" style="font-size: 2.2rem; color: var(--primary-color, #319795); margin-bottom: 10px; display: block;"></i>
+        <p style="margin: 0; font-size: 0.95rem; color: var(--text-heading);">กำลังอ่านไฟล์เอกสารและจัดข้อมูลลงกล่องให้อัตโนมัติ...</p>
+      </div>
+
+      <!-- กล่องสำหรับ Admin กดใส่ไฟล์เอกสาร (เฉพาะ PDF / Word / Excel) -->
+      <div id="adminEmptyDropZone" class="ft-dropzone" style="display: none;">
+        <i class="fa-solid fa-file-pdf" style="font-size: 2.8rem; color: #d69e2e; margin-bottom: 10px; display: block;"></i>
+        <h3 style="margin: 0 0 6px 0; font-size: 1.05rem; color: var(--text-heading);">[Admin] ยังไม่ได้ใส่ไฟล์เอกสารกำหนดการ</h3>
+        <p style="margin: 0 0 16px 0; color: var(--text-muted); font-size: 0.86rem;">รองรับเฉพาะไฟล์เอกสาร (.pdf, .doc, .docx, .xls, .xlsx) เท่านั้น</p>
+        <button type="button" id="triggerChooseFileBtn" class="btn btn-primary">
+          <i class="fa-solid fa-file-circle-plus"></i> เลือกไฟล์เอกสาร
+        </button>
+      </div>
+
+      <!-- กล่องแจ้งเตือนสำหรับสมาชิก (กรณี Admin ยังไม่ได้ใส่ไฟล์) -->
+      <div id="teacherWaitingFileBox" class="ft-section-box" style="display: none; padding: 44px 20px; text-align: center;">
+        <i class="fa-solid fa-file-circle-exclamation" style="font-size: 2.6rem; color: var(--text-muted); margin-bottom: 10px; display: block;"></i>
+        <p style="margin: 0; color: var(--text-muted); font-size: 0.95rem;">ยังไม่มีเอกสารกำหนดการในขณะนี้</p>
+      </div>
+
+      <!-- พื้นที่แสดงหน้าเอกสาร PDF / ลิงก์เอกสาร -->
+      <div id="renderedDocumentPagesContainer" class="ft-section-box" style="display: none; padding: 14px;"></div>
+
+      <!-- แถบปุ่มกดรับทราบอยู่ใต้ไฟล์ -->
+      <div id="ackActionBox" class="ft-ack-bar">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <span id="memberAckStatusLabel" style="font-size: 0.92rem; font-weight: 500; color: var(--text-main);">
+            <i class="fa-solid fa-clipboard-check" style="color: var(--primary-color, #319795);"></i> ตรวจสอบสิทธิ์การรับทราบ...
+          </span>
+        </div>
+
+        <!-- ปุ่มกดรับทราบกำหนดการ (แสดงเฉพาะผู้ที่มีรายชื่อในรายการเท่านั้น) -->
+        <button type="button" class="btn btn-primary" id="openAckPromptBtn" style="display: none; padding: 10px 22px; font-size: 0.94rem;">
+          <i class="fa-solid fa-check-circle"></i> รับทราบกำหนดการ
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. บอร์ดสถานะการรับทราบของอาจารย์ (แสดงเฉพาะ Admin / ผู้มีสิทธิ์ดู) -->
+    <section id="ackBoardCard" class="trip-card admin-only" style="display: none; border-left: 4px solid var(--primary-color);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+        <h3 style="font-size: 1rem; color: var(--primary-color, #319795); margin: 0; display: flex; align-items: center; gap: 8px;">
+          <i class="fa-solid fa-users"></i> สถานะการรับทราบของอาจารย์แยกตามวัน
+        </h3>
+        <span id="ackCountBadge" style="background: rgba(56, 161, 105, 0.16); color: #38a169; border: 1px solid rgba(56, 161, 105, 0.4); padding: 4px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 500;">
+          รับทราบแล้ว 0 / 0 ท่าน
+        </span>
+      </div>
+
+      <div id="teacherAckStatusList" style="display: flex; flex-direction: column; gap: 14px;"></div>
+    </section>
+
+  </main>
+
+  <!-- MODAL เฉพาะ ADMIN: แก้ไข / เพิ่มกำหนดการแยกตามวัน -->
+  <div class="modal-overlay" id="adminDateRoomModal">
+    <div class="modal-box" style="max-width: 700px;">
+      <div class="modal-header">
+        <h2>
+          <i class="fa-solid fa-calendar-days" style="color: var(--primary-color, #319795);"></i> [Admin] แก้ไข / เพิ่มกำหนดการแยกตามวัน
+        </h2>
+        <button type="button" id="closeDateRoomModalX" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="existingDaysEditorList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+
+        <div id="dayEditorFormBox" class="ft-section-box" style="border-color: rgba(49, 151, 149, 0.4); display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div id="dayFormTitleText" style="font-size: 0.94rem; color: var(--primary-color, #319795); font-weight: 500;">
+              <i class="fa-solid fa-plus-circle"></i> เพิ่มวันใหม่เข้าในกำหนดการ:
+            </div>
+            <button type="button" id="cancelEditDayModeBtn" class="btn btn-outline" style="display: none; padding: 4px 10px; font-size: 0.78rem;">
+              ยกเลิกการแก้ไข
+            </button>
+          </div>
+
+          <div>
+            <label for="newDayDateInput" style="display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 4px;">
+              1. วัน/เดือน/ปี (เลือกจากปฏิทิน หรือพิมพ์เองได้):
+            </label>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <input type="text" id="newDayDateInput" class="ft-input" placeholder="เช่น 10 พฤศจิกายน 2569" style="flex: 1;">
+              <label for="dayCalendarPickerInput" title="เลือกวันที่จากปฏิทิน" class="btn btn-outline" style="cursor: pointer; white-space: nowrap;">
+                <i class="fa-regular fa-calendar-days" style="color: var(--primary-color);"></i> ปฏิทิน
+                <input type="date" id="dayCalendarPickerInput" style="width: 18px; height: 18px; border: none; background: transparent; cursor: pointer;">
+              </label>
+            </div>
+          </div>
+
+          <div class="ft-section-box" style="display: flex; flex-direction: column; gap: 10px;">
+            <div style="font-size: 0.86rem; color: var(--primary-color, #319795); font-weight: 500;">
+              <i class="fa-solid fa-list-ul"></i> 2. รายการย่อยข้างในวันนี้ (รถคันที่ + เวลา + ห้อง + จำนวน นศ. + ครูผู้ดูแล):
+            </div>
+
+            <div id="daySubEntriesPreviewList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+
+            <div style="border: 1px dashed var(--border-strong); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+              <div class="ft-sub-grid" style="display: grid; grid-template-columns: 0.7fr 1fr 1.1fr 0.85fr; gap: 8px;">
+                <div>
+                  <label for="subEntryBusInput" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 3px;">รถคันที่:</label>
+                  <input type="text" id="subEntryBusInput" class="ft-input" placeholder="เช่น 1" style="padding: 7px 9px; font-size: 0.85rem;">
+                </div>
+                <div>
+                  <label for="subEntryTimeInput" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 3px;">เวลา:</label>
+                  <input type="text" id="subEntryTimeInput" class="ft-input" placeholder="เช่น 10.00 น." style="padding: 7px 9px; font-size: 0.85rem;">
+                </div>
+                <div>
+                  <label for="subEntryRoomInput" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 3px;">ห้อง:</label>
+                  <input type="text" id="subEntryRoomInput" class="ft-input" placeholder="เช่น AC.1/1" style="padding: 7px 9px; font-size: 0.85rem;">
+                </div>
+                <div>
+                  <label for="subEntryStudentsInput" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 3px;">จำนวน นศ.:</label>
+                  <input type="number" id="subEntryStudentsInput" class="ft-input" min="0" placeholder="เช่น 21" style="padding: 7px 9px; font-size: 0.85rem;">
+                </div>
+              </div>
+
+              <div id="quickRoomSelectChips" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+
+              <div>
+                <label style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;">
+                  ครูผู้ดูแล (กดปุ่มเลือกจากรายชื่อในระบบ):
+                </label>
+                <div id="dayFormSystemTeachersChips" class="ft-section-box" style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 130px; overflow-y: auto; padding: 8px; border-radius: 8px;"></div>
+              </div>
+
+              <button type="button" id="addSubRoomEntryBtn" class="btn btn-info" style="align-self: flex-end;">
+                <i class="fa-solid fa-plus"></i> เพิ่มรายการนี้เข้าในวัน
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="addNewDayEntryBtn" class="btn btn-primary" style="align-self: flex-end;">
+            <i class="fa-solid fa-check"></i> บันทึกวันที่นี้เข้ารายการ
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="cancelDateRoomModalBtn">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL จัดการหลังบ้านเฉพาะ ADMIN -->
+  <div class="modal-overlay" id="adminTripModal">
+    <div class="modal-box" style="max-width: 540px;">
+      <div class="modal-header">
+        <h2><i class="fa-solid fa-user-shield" style="color: #d69e2e;"></i> จัดการเอกสารกำหนดการ (Admin)</h2>
+        <button type="button" class="modal-close-btn" id="closeAdminTripModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <button type="button" class="btn btn-outline" id="adminTriggerUploadBtn" style="justify-content: space-between; padding: 12px 14px; width: 100%;">
+            <span><i class="fa-solid fa-file-arrow-up" style="color: var(--primary-color, #319795); margin-right: 6px;"></i> ใส่ / เปลี่ยนไฟล์เอกสารใหม่ (.pdf, .docx, .xlsx)</span>
+            <i class="fa-solid fa-upload"></i>
+          </button>
+
+          <button type="button" class="btn btn-outline" id="adminOpenDateRoomFromMenuBtn" style="justify-content: space-between; padding: 12px 14px; width: 100%;">
+            <span><i class="fa-solid fa-pen-to-square" style="color: #805ad5; margin-right: 6px;"></i> แก้ไข / เพิ่มกำหนดการแยกตามวัน</span>
+            <i class="fa-solid fa-pen"></i>
+          </button>
+
+          <button type="button" class="btn btn-outline" id="clearSavedFileBtn" style="justify-content: space-between; padding: 12px 14px; width: 100%;">
+            <span><i class="fa-solid fa-file-circle-xmark" style="color: #d69e2e; margin-right: 6px;"></i> ล้างไฟล์เอกสารออกจากหน้าเว็บ</span>
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+
+          <button type="button" class="btn btn-outline" id="resetTeacherAckBtn" style="justify-content: space-between; padding: 12px 14px; width: 100%;">
+            <span><i class="fa-solid fa-users-slash" style="color: #dd6b20; margin-right: 6px;"></i> รีเซ็ตสถานะการรับทราบของอาจารย์ทั้งหมด</span>
+            <i class="fa-solid fa-rotate"></i>
+          </button>
+
+          <button type="button" class="btn btn-outline" id="exportExcelBtn" style="justify-content: space-between; padding: 12px 14px; width: 100%;">
+            <span><i class="fa-solid fa-file-excel" style="color: #38a169; margin-right: 6px;"></i> ส่งออกรายชื่อการรับทราบแยกตามวัน (CSV)</span>
+            <i class="fa-solid fa-download"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="closeAdminTripModalBtn">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL แจ้งเตือน / ยืนยัน (แทน alert และ confirm) -->
+  <div class="modal-overlay" id="fieldtripSystemDialog" style="z-index: 9999;">
+    <div class="modal-box" style="max-width: 400px; text-align: center; padding: 26px 22px;">
+      <div id="ftDialogIconWrap" style="width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 1.65rem; background: rgba(49, 151, 149, 0.16); color: #319795;">
+        <i id="ftDialogIcon" class="fa-solid fa-circle-info"></i>
+      </div>
+      <h3 id="ftDialogTitle" style="margin: 0 0 8px; font-size: 1.1rem; color: var(--text-heading); font-weight: 600;">แจ้งเตือน</h3>
+      <p id="ftDialogMessage" style="margin: 0 0 20px; font-size: 0.88rem; color: var(--text-muted); line-height: 1.55; white-space: pre-line;">ข้อความแจ้งเตือน</p>
+      <div style="display: flex; justify-content: center; gap: 10px;">
+        <button type="button" class="btn btn-outline" id="ftDialogCancelBtn" style="display: none; min-width: 100px; justify-content: center;">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" id="ftDialogConfirmBtn" style="min-width: 115px; justify-content: center;">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ฟังก์ชันกลางสำหรับป็อปอัพแจ้งเตือนและยืนยัน -->
+  <script>
+    window.showFieldtripDialog = function ({ title = 'แจ้งเตือน', message = '', type = 'info', isConfirm = false, confirmText = 'ตกลง', cancelText = 'ยกเลิก' } = {}) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('fieldtripSystemDialog');
+        const iconWrap = document.getElementById('ftDialogIconWrap');
+        const iconEl = document.getElementById('ftDialogIcon');
+        const titleEl = document.getElementById('ftDialogTitle');
+        const msgEl = document.getElementById('ftDialogMessage');
+        const cancelBtn = document.getElementById('ftDialogCancelBtn');
+        const confirmBtn = document.getElementById('ftDialogConfirmBtn');
+
+        if (!modal) {
+          if (isConfirm) resolve(window.confirm(`${title}\n${message}`));
+          else { window.alert(`${title}\n${message}`); resolve(true); }
+          return;
+        }
+
+        const styles = {
+          info:    { icon: 'fa-solid fa-circle-info',          bg: 'rgba(49, 151, 149, 0.16)', color: '#319795', btnBg: 'var(--primary-color, #319795)' },
+          success: { icon: 'fa-solid fa-circle-check',         bg: 'rgba(56, 161, 105, 0.16)', color: '#38a169', btnBg: '#38a169' },
+          warning: { icon: 'fa-solid fa-triangle-exclamation', bg: 'rgba(214, 158, 46, 0.18)', color: '#d69e2e', btnBg: '#d69e2e' },
+          danger:  { icon: 'fa-solid fa-trash-can',            bg: 'rgba(229, 62, 62, 0.16)',  color: '#e53e3e', btnBg: '#e53e3e' },
+          lock:    { icon: 'fa-solid fa-lock',                 bg: 'rgba(126, 34, 206, 0.16)', color: '#9333ea', btnBg: '#7e22ce' }
+        };
+        const st = styles[type] || styles.info;
+
+        iconWrap.style.background = st.bg;
+        iconWrap.style.color = st.color;
+        iconEl.className = st.icon;
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+
+        confirmBtn.style.background = st.btnBg;
+        confirmBtn.style.borderColor = st.btnBg;
+        confirmBtn.textContent = confirmText;
+
+        if (isConfirm) {
+          cancelBtn.style.display = 'inline-flex';
+          cancelBtn.textContent = cancelText;
+        } else {
+          cancelBtn.style.display = 'none';
+        }
+
+        const cleanup = (result) => {
+          modal.style.display = 'none';
+          modal.classList.remove('active');
+          confirmBtn.onclick = null;
+          cancelBtn.onclick = null;
+          modal.onclick = null;
+          resolve(result);
+        };
+
+        confirmBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+        modal.onclick = (e) => {
+          if (e.target === modal) cleanup(false);
+        };
+
+        modal.style.display = 'flex';
+        modal.classList.add('active');
+      });
+    };
+  </script>
+
+  <!-- แสดงชื่อโรงเรียนและโลโก้ประจำโดเมนจากไฟล์กลาง -->
+  <script type="module">
+    import { SCHOOL_INFO } from "../js/firebase-config.js";
+    const schoolName = SCHOOL_INFO?.name || localStorage.getItem('active_school_name');
+    const display = document.getElementById('schoolNameDisplay');
+    if (schoolName) {
+      document.title = `กำหนดการทัศนศึกษา | ${schoolName}`;
+      if (display) display.textContent = schoolName;
+    }
+
+    const rawLogo = SCHOOL_INFO?.logo;
+    if (rawLogo) {
+      const resolvedLogo = /^(https?:|data:|\/|\.\.\/)/.test(rawLogo) ? rawLogo : `../${rawLogo}`;
+      document.querySelectorAll('.app-logo').forEach(img => {
+        img.src = resolvedLogo;
+      });
+      document.querySelectorAll('link[rel*="icon"]').forEach(link => {
+        link.href = resolvedLogo;
+      });
+    }
+
+    // ป้องกันการกดปุ่มตั้งค่าเมื่ออยู่ในโหมดดูอย่างเดียว
+    document.getElementById('settingsBtn')?.addEventListener('click', (e) => {
+      if (localStorage.getItem('isImpersonating') === 'true' && localStorage.getItem('impersonatedUserId')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const targetName = localStorage.getItem('inspectorName') || 'ผู้ใช้งาน';
+        window.showFieldtripDialog({
+          title: 'โหมดดูอย่างเดียว',
+          message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้เพื่อความเป็นส่วนตัว`,
+          type: 'lock'
+        });
+      }
+    }, true);
+  </script>
+
+  <!-- JS Module -->
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/settings_modal.js"></script>
+  <script type="module" src="../js/fieldtrip.js"></script>
+</body>
+</html>

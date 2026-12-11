@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบเบิกครุภัณฑ์</title>
+
+  <!-- Favicon Container (อัปเดตอัตโนมัติจากไฟล์กลาง site-branding.js) -->
+  <link rel="icon" id="dynamicFavicon" href="" />
+  <link rel="shortcut icon" href="" />
+  <link rel="apple-touch-icon" href="" />
+
+  <!-- โหลดระบบตรวจสอบสิทธิ์และแถบแจ้งเตือนโหมดดูอย่างเดียว -->
+  <script type="module" src="../js/permission-guard.js"></script>
+
+  <!-- โหลดโลโก้และ Favicon จากไฟล์กลางทันที -->
+  <script type="module" src="../js/site-branding.js"></script>
+
+  <!-- คุณสมบัติ Web App มือถือ -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="เบิกครุภัณฑ์" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+  <style>
+    /* =============================================================
+       สไตล์เฉพาะหน้าระบบเบิกครุภัณฑ์ (ผสานตัวแปรธีมจาก style.css)
+       ============================================================= */
+    .asset-container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 18px auto 0;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header-card {
+      background-color: var(--card-bg);
+      background-image: linear-gradient(135deg, rgba(49, 151, 149, 0.12) 0%, rgba(43, 108, 176, 0.08) 100%);
+      border: 1px solid var(--modal-border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+      transition: var(--theme-transition);
+    }
+
+    .header-card-title {
+      font-size: 1.18rem;
+      font-weight: 600;
+      color: var(--header-text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .header-card-subtitle {
+      font-size: 0.86rem;
+      color: var(--textarea-read);
+      margin-top: 4px;
+    }
+
+    .role-pill-badge {
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background-color: var(--badge-bg);
+      color: var(--badge-text);
+      border: 1px solid rgba(49, 151, 149, 0.28);
+    }
+
+    .btn-outline {
+      background-color: var(--modal-list-bg);
+      color: var(--text-main);
+      border: 1px solid var(--modal-border);
+    }
+    .btn-outline:hover {
+      border-color: var(--primary-color);
+      background-color: rgba(49, 151, 149, 0.1);
+    }
+    .btn-success { background-color: #2f855a; color: #ffffff; }
+    .btn-warning { background-color: #d69e2e; color: #ffffff; }
+    .btn-info    { background-color: #2b6cb0; color: #ffffff; }
+    .btn-danger  { background-color: #c53030; color: #ffffff; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none !important; }
+
+    /* สถิติด้านบน */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .stat-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--modal-border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+      transition: var(--theme-transition);
+    }
+
+    .stat-card:hover {
+      border-color: var(--primary-color);
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--textarea-read);
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--header-text);
+      line-height: 1.25;
+    }
+
+    .stat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+
+    /* แถบแท็บเมนู */
+    .tabs-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      background-color: var(--card-bg);
+      padding: 8px;
+      border-radius: 14px;
+      border: 1px solid var(--modal-border);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+      transition: var(--theme-transition);
+    }
+
+    .tab-btn {
+      font-family: 'Kanit', sans-serif;
+      background: transparent;
+      border: none;
+      color: var(--textarea-read);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--primary-color);
+      background-color: var(--modal-list-bg);
+    }
+
+    .tab-btn.active {
+      background: var(--card-header-bg);
+      color: #ffffff;
+      box-shadow: 0 4px 12px var(--primary-glow);
+    }
+
+    /* การ์ดเนื้อหาหลัก */
+    .panel-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--modal-border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+      transition: var(--theme-transition);
+    }
+
+    .panel-title {
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--header-text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .form-control {
+      width: 100%;
+      background-color: var(--modal-input-bg);
+      border: 1px solid var(--modal-input-border);
+      color: var(--modal-text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.88rem;
+      outline: none;
+      transition: var(--theme-transition);
+    }
+
+    .form-control:focus {
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 2px var(--primary-glow);
+    }
+
+    select.form-control option {
+      background-color: var(--modal-bg);
+      color: var(--modal-text);
+    }
+
+    /* ตารางข้อมูล */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    .data-table th,
+    .data-table td {
+      padding: 11px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--modal-border);
+      color: var(--text-main);
+    }
+
+    .data-table th {
+      background-color: var(--modal-list-bg);
+      color: var(--textarea-read);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .data-table tbody tr:hover {
+      background-color: var(--modal-list-bg);
+    }
+
+    .badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .badge-ok { background: rgba(56, 161, 105, 0.16); color: #2f855a; border: 1px solid rgba(56, 161, 105, 0.4); }
+    body.dark-mode .badge-ok { color: #9ae6b4; }
+    .badge-low { background: rgba(214, 158, 46, 0.18); color: #b7791f; border: 1px solid rgba(214, 158, 46, 0.42); }
+    body.dark-mode .badge-low { color: #fbd38d; }
+    .badge-out { background: rgba(229, 62, 62, 0.16); color: #c53030; border: 1px solid rgba(229, 62, 62, 0.4); }
+    body.dark-mode .badge-out { color: #feb2b2; }
+
+    /* การ์ดสแกนบาร์โค้ดสำหรับสมาชิกทั่วไป */
+    .scan-hero-card {
+      background-color: var(--card-bg);
+      background-image: linear-gradient(135deg, rgba(49, 151, 149, 0.12) 0%, rgba(43, 108, 176, 0.08) 100%);
+      border: 1px solid var(--modal-border);
+      border-radius: 16px;
+      padding: 26px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+      transition: var(--theme-transition);
+    }
+
+    .scan-big-btn {
+      background: var(--card-header-bg);
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 26px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 6px 18px var(--primary-glow);
+      transition: transform 0.2s ease, box-shadow 0.25s ease;
+    }
+
+    .scan-big-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    #qrReaderBox video,
+    #addModalQrReaderBox video {
+      width: 100% !important;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+
+    .scan-flash-success {
+      box-shadow: 0 0 0 3px #48bb78 !important;
+      transition: box-shadow 0.2s ease;
+    }
+
+    /* หน้าต่าง Modal (ให้รูปแบบเดียวกับ #settingsModal ใน style.css) */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(11, 17, 26, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      background-color: var(--modal-bg);
+      color: var(--modal-text);
+      border: 1px solid var(--modal-border);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.42);
+      transition: var(--theme-transition);
+    }
+
+    .modal-box .modal-header {
+      margin: 0;
+      padding: 14px 20px;
+      background: var(--card-header-bg);
+      color: #ffffff;
+      border-bottom: 1px solid var(--modal-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-box .modal-header h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-box .modal-header h3 i {
+      color: #ffffff !important;
+    }
+
+    .modal-box .modal-header button {
+      background: rgba(255, 255, 255, 0.16) !important;
+      border: none !important;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      font-size: 1.2rem !important;
+      color: #ffffff !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .modal-box .modal-header button:hover {
+      background: rgba(229, 62, 62, 0.85) !important;
+    }
+
+    .modal-box .modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      color: var(--modal-text);
+    }
+
+    .modal-box .modal-footer {
+      margin-top: 0;
+      padding: 12px 20px;
+      background-color: var(--modal-list-bg);
+      border-top: 1px solid var(--modal-border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .modal-field-label {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--textarea-read);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* ปุ่มสแกนบาร์โค้ดเด่นตรงกลางแถบเมนูล่าง */
+    .nav-scan-main-btn {
+      background: var(--card-header-bg);
+      border: none;
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      color: #ffffff !important;
+      font-size: 1.25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px var(--primary-glow);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .nav-scan-main-btn:active {
+      transform: scale(0.9);
+    }
+
+    #themeToggleBtn,
+    #settingsBtn {
+      pointer-events: auto !important;
+      cursor: pointer !important;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid-2 { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printModal, #printModal * { visibility: visible; }
+      #printModal {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #fff !important;
+        padding: 0 !important;
+      }
+      #printModal .modal-box {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        background: #fff !important;
+        color: #000 !important;
+      }
+      #printModal .modal-header,
+      #printModal .modal-footer { display: none !important; }
+      #printableArea { background: #fff !important; color: #000 !important; padding: 10px !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- โหลดธีมจาก localStorage ทันทีเพื่อไม่ให้หน้ากระพริบ -->
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem('theme') || localStorage.getItem('appTheme') || 'dark';
+      if (savedTheme === 'dark') {
+        document.body.classList.add('dark-mode');
+      } else {
+        document.body.classList.remove('dark-mode');
+      }
+    })();
+  </script>
+
+  <!-- Header Banner (คลิกที่โลโก้เพื่อกลับหน้าหลัก Portal) -->
+  <header class="app-header">
+    <div class="header-content">
+      <div class="header-brand" style="display: flex; align-items: center; gap: 12px;">
+        <a href="../index.html" style="display: flex; align-items: center; text-decoration: none; color: inherit;" title="กลับหน้าหลัก Portal">
+          <div class="brand-logo-wrapper app-logo-wrapper">
+            <img
+              id="appLogo"
+              alt="โลโก้ระบบ"
+              class="brand-logo app-logo header-logo"
+              onload="if(this.getAttribute('src')){ this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none'; }"
+              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+              style="display: none;"
+            />
+            <i class="fa-solid fa-barcode fallback-icon" style="display: inline-block; color: var(--primary-color, #319795); font-size: 1.35rem;"></i>
+          </div>
+        </a>
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <h1 style="margin: 0;">ระบบคลังและเบิกครุภัณฑ์</h1>
+          <span id="headerSchoolName" style="display: none; font-size: 0.78rem; color: var(--primary-color); font-weight: 500;"></span>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <a href="login.html" id="loginTriggerBtn" class="user-status-btn guest-mode" title="คลิกเพื่อเข้าสู่ระบบ" style="text-decoration: none;">
+          <i class="fa-solid fa-user-shield" id="userStatusIcon"></i>
+          <span id="userStatusText">ผู้เยี่ยมชม (เข้าสู่ระบบ)</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="asset-container">
+    <!-- Header Banner Card -->
+    <div class="header-card">
+      <div>
+        <h2 class="header-card-title">
+          <i class="fa-solid fa-boxes-stacked" style="color: var(--primary-color);"></i>
+          <span>ระบบเบิกครุภัณฑ์</span>
+          <span id="roleBadgeHeader" class="role-pill-badge">ผู้เยี่ยมชม</span>
+        </h2>
+        <p id="headerSubtitleText" class="header-card-subtitle">
+          งานพัสดุและงานวิทยบริการฯ | สแกนบาร์โค้ดด้วยกล้องเพื่อเบิกครุภัณฑ์และตรวจสอบยอดคงเหลือในคลัง
+        </p>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <button type="button" id="openScannerModalBtn" class="btn btn-primary">
+          <i class="fa-solid fa-camera"></i> สแกนบาร์โค้ดเบิกของ
+        </button>
+        <button type="button" id="openAddItemModalBtn" class="btn btn-info" style="display: none;">
+          <i class="fa-solid fa-plus-circle"></i> เพิ่มครุภัณฑ์เข้าคลัง
+        </button>
+        <button type="button" id="openPermissionsModalBtn" class="btn btn-warning" style="display: none;">
+          <i class="fa-solid fa-user-shield"></i> กำหนดสิทธิ์ผู้ดูแลคลัง
+        </button>
+        <button type="button" id="exportAllCsvBtn" class="btn btn-outline" style="display: none;">
+          <i class="fa-solid fa-file-csv"></i> ส่งออกรายงาน (.CSV)
+        </button>
+      </div>
+    </div>
+
+    <div id="firestoreAlertBanner" style="display: none; background: rgba(229,62,62,0.16); border: 1px solid rgba(229,62,62,0.45); color: #e53e3e; padding: 10px 14px; border-radius: 12px; font-size: 0.86rem;"></div>
+
+    <!-- ส่วนที่ 1: มุมมองหลังบ้าน -->
+    <div id="managerBackofficeSection" style="display: none; flex-direction: column; gap: 16px;">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">รายการครุภัณฑ์ในคลัง</div>
+            <div id="statItemTypes" class="stat-value">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(49, 151, 149, 0.15); color: var(--primary-color);">
+            <i class="fa-solid fa-cubes"></i>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">จำนวนคงเหลือพร้อมเบิก (ชิ้น)</div>
+            <div id="statAvailableUnits" class="stat-value" style="color: #38a169;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(56, 161, 105, 0.16); color: #38a169;">
+            <i class="fa-solid fa-box-open"></i>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">เบิกออกไปแล้วทั้งหมด (ชิ้น)</div>
+            <div id="statWithdrawnUnits" class="stat-value" style="color: #d69e2e;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(214, 158, 46, 0.16); color: #d69e2e;">
+            <i class="fa-solid fa-dolly"></i>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">รายการเบิกทั้งหมด (ครั้ง)</div>
+            <div id="statTotalReqLogs" class="stat-value" style="color: #2b6cb0;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(43, 108, 176, 0.16); color: #2b6cb0;">
+            <i class="fa-solid fa-clipboard-list"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs-bar">
+        <button type="button" class="tab-btn active" data-tab="inventoryTab">
+          <i class="fa-solid fa-warehouse"></i> คลังครุภัณฑ์ & ยอดคงเหลือ
+        </button>
+        <button type="button" class="tab-btn" data-tab="logsBySlipTab">
+          <i class="fa-solid fa-receipt"></i> ประวัติการเบิกทั้งหมด (ตามใบเบิก)
+        </button>
+        <button type="button" class="tab-btn" data-tab="logsByPersonTab">
+          <i class="fa-solid fa-users"></i> สรุปใครเบิกอะไรไปบ้าง (แยกตามรายชื่อ)
+        </button>
+      </div>
+
+      <div id="inventoryTab" class="panel-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <h3 class="panel-title"><i class="fa-solid fa-list-check" style="color: var(--primary-color);"></i> รายการครุภัณฑ์ในคลังทั้งหมด</h3>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; flex: 1; max-width: 480px;">
+            <input type="text" id="searchInventoryInput" class="form-control" placeholder="ค้นหารหัสบาร์โค้ด, ชื่อครุภัณฑ์, หมวดหมู่..." />
+          </div>
+        </div>
+        <div style="overflow-x: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>รหัสบาร์โค้ด</th>
+                <th>รายการครุภัณฑ์</th>
+                <th>หมวดหมู่</th>
+                <th style="text-align: center;">ทั้งหมด</th>
+                <th style="text-align: center;">เบิกแล้ว</th>
+                <th style="text-align: center;">คงเหลือ</th>
+                <th>สถานะ</th>
+                <th style="text-align: right;">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="logsBySlipTab" class="panel-card" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <h3 class="panel-title"><i class="fa-solid fa-clock-rotate-left" style="color: #d69e2e;"></i> รายการเบิกครุภัณฑ์เรียงตามลำดับเวลา</h3>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; flex: 1; max-width: 480px;">
+            <input type="text" id="searchLogsInput" class="form-control" placeholder="ค้นหาชื่อผู้เบิก, แผนก, เลขที่ใบเบิก, ชื่อครุภัณฑ์..." />
+          </div>
+        </div>
+        <div id="allLogsContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
+      </div>
+
+      <div id="logsByPersonTab" class="panel-card" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <h3 class="panel-title"><i class="fa-solid fa-user-tag" style="color: #38a169;"></i> สรุปรายการครุภัณฑ์ที่สมาชิกแต่ละท่านเบิกไป</h3>
+        </div>
+        <div id="groupedByPersonContainer" style="display: flex; flex-direction: column; gap: 12px;"></div>
+      </div>
+    </div>
+
+    <!-- ส่วนที่ 2: มุมมองสมาชิกทั่วไป -->
+    <div id="memberScanOnlySection" style="display: none; flex-direction: column; gap: 16px;">
+      <div class="scan-hero-card">
+        <div style="width: 64px; height: 64px; border-radius: 16px; background: rgba(49, 151, 149, 0.14); border: 1px solid rgba(49, 151, 149, 0.35); display: flex; align-items: center; justify-content: center; font-size: 1.9rem; color: var(--primary-color);">
+          <i class="fa-solid fa-camera"></i>
+        </div>
+        <h2 style="font-size: 1.2rem; color: var(--header-text);">เชื่อมต่อกล้องสแกนบาร์โค้ดเพื่อเบิกครุภัณฑ์</h2>
+        <p style="font-size: 0.88rem; color: var(--textarea-read); max-width: 520px;">
+          กดปุ่มด้านล่างเพื่อเปิดกล้องมือถือหรือกล้องคอมพิวเตอร์ ส่องไปที่ป้ายบาร์โค้ดบนตัวครุภัณฑ์ ระบบจะบันทึกชื่อผู้เบิกและตัดสต็อกให้อัตโนมัติ
+        </p>
+        <button type="button" id="memberHeroScanBtn" class="scan-big-btn">
+          <i class="fa-solid fa-camera"></i> เปิดกล้องสแกนบาร์โค้ดเบิกครุภัณฑ์
+        </button>
+      </div>
+
+      <div class="panel-card">
+        <h3 class="panel-title"><i class="fa-solid fa-clock-rotate-left" style="color: var(--primary-color);"></i> ประวัติการเบิกครุภัณฑ์ของฉัน</h3>
+        <div id="myOwnLogsContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav">
+    <button type="button" class="nav-action-btn" id="themeToggleBtn" title="สลับธีม สว่าง/มืด">
+      <i class="fa-solid fa-sun"></i>
+    </button>
+
+    <button type="button" class="nav-scan-main-btn" id="bottomNavScanBtn" title="สแกนบาร์โค้ดเบิกครุภัณฑ์">
+      <i class="fa-solid fa-barcode"></i>
+    </button>
+
+    <button type="button" class="nav-action-btn" id="settingsBtn" title="ตั้งค่าระบบ">
+      <i class="fa-solid fa-gear"></i>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: กล้องสแกนบาร์โค้ดเบิกครุภัณฑ์ -->
+  <div id="barcodeScannerModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width: 640px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-camera"></i> กล้องสแกนบาร์โค้ดเบิกครุภัณฑ์</h3>
+        <button type="button" id="closeScannerModalX">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+          <select id="cameraSelectDropdown" class="form-control" style="flex: 1; min-width: 190px;">
+            <option value="">กำลังค้นหากล้องในอุปกรณ์...</option>
+          </select>
+          <button type="button" id="reconnectCameraBtn" class="btn btn-info" style="white-space: nowrap;">
+            <i class="fa-solid fa-video"></i> เปิด / สลับกล้อง
+          </button>
+          <button type="button" id="stopCameraBtn" class="btn btn-outline" style="white-space: nowrap;">
+            <i class="fa-solid fa-video-slash"></i> ปิดกล้อง
+          </button>
+        </div>
+
+        <div id="qrReaderWrapper" style="background: #000; border-radius: 12px; overflow: hidden; border: 1px solid var(--modal-border); min-height: 210px; display: flex; align-items: center; justify-content: center;">
+          <div id="qrReaderBox" style="width: 100%;"></div>
+        </div>
+
+        <div id="scannerStatusMsg" style="font-size: 0.84rem; color: var(--primary-color); text-align: center; padding: 6px 10px; background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 8px;">
+          กำลังเชื่อมต่อกล้อง... กรุณากด "อนุญาต (Allow)" หากเบราว์เซอร์ถามสิทธิ์เข้าถึงกล้อง
+        </div>
+
+        <div style="display: flex; gap: 6px;">
+          <input type="text" id="manualBarcodeInput" class="form-control" placeholder="หรือยิงบาร์โค้ด USB / พิมพ์รหัส เช่น AST-10001 แล้วกด Enter" />
+          <button type="button" id="lookupBarcodeBtn" class="btn btn-outline" style="white-space: nowrap;">
+            <i class="fa-solid fa-plus"></i> เพิ่มรหัส
+          </button>
+        </div>
+
+        <div style="background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 12px; padding: 12px;">
+          <div style="font-size: 0.86rem; color: var(--primary-color); font-weight: 600; margin-bottom: 8px;">
+            <i class="fa-solid fa-cart-flatbed"></i> รายการครุภัณฑ์ที่สแกนเตรียมเบิก:
+          </div>
+          <div id="scannedCartList" style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="font-size: 0.82rem; color: var(--textarea-read); text-align: center; padding: 10px;">ยังไม่มีรายการ นำป้ายบาร์โค้ดมาส่องหน้ากล้องได้เลย</div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label">ชื่อผู้เบิกครุภัณฑ์:</label>
+            <input type="text" id="scanRequesterInput" class="form-control" placeholder="ระบุชื่อ-สกุลผู้เบิก" />
+          </div>
+          <div>
+            <label class="modal-field-label">แผนก / ห้องเรียนที่นำไปใช้งาน:</label>
+            <input type="text" id="scanDeptRoomInput" class="form-control" placeholder="เช่น แผนกคอมพิวเตอร์ / ห้อง 302" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelScannerModalBtn" class="btn btn-secondary">ปิด</button>
+        <button type="button" id="confirmBarcodeWithdrawBtn" class="btn btn-success">
+          <i class="fa-solid fa-check-circle"></i> ยืนยันเบิกครุภัณฑ์
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: เพิ่ม / แก้ไขครุภัณฑ์ในคลัง -->
+  <div id="inventoryItemModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 id="itemModalTitle"><i class="fa-solid fa-box"></i> เพิ่มครุภัณฑ์เข้าคลัง</h3>
+        <button type="button" id="closeItemModalX">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label class="modal-field-label">รหัสบาร์โค้ดครุภัณฑ์ (สแกนจากป้าย หรือสุ่มรหัสใหม่):</label>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <input type="text" id="itemBarcodeInput" class="form-control" style="flex: 1; min-width: 160px;" placeholder="เช่น AST-69001" />
+            <button type="button" id="toggleAddBarcodeScanBtn" class="btn btn-primary" style="white-space: nowrap;">
+              <i class="fa-solid fa-camera"></i> สแกนบาร์โค้ด
+            </button>
+            <button type="button" id="generateBarcodeCodeBtn" class="btn btn-outline" style="white-space: nowrap;">
+              <i class="fa-solid fa-shuffle"></i> สุ่มรหัส
+            </button>
+          </div>
+        </div>
+
+        <div id="addModalCameraSection" style="display: none; flex-direction: column; gap: 8px; background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 12px; padding: 10px;">
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <select id="addCameraSelectDropdown" class="form-control" style="flex: 1;">
+              <option value="">กำลังค้นหากล้อง...</option>
+            </select>
+            <button type="button" id="closeAddCameraBtn" class="btn btn-outline" style="padding: 6px 10px; font-size: 0.8rem;">
+              <i class="fa-solid fa-xmark"></i> ปิดกล้อง
+            </button>
+          </div>
+          <div id="addModalQrWrapper" style="background: #000; border-radius: 8px; overflow: hidden; min-height: 170px;">
+            <div id="addModalQrReaderBox" style="width: 100%;"></div>
+          </div>
+          <div id="addScannerStatusMsg" style="font-size: 0.8rem; color: var(--primary-color); text-align: center;">
+            นำบาร์โค้ดบนตัวครุภัณฑ์มาส่องหน้ากล้อง ระบบจะดึงรหัสใส่ช่องให้อัตโนมัติ
+          </div>
+        </div>
+
+        <div id="existingBarcodeNotice" style="display: none; background: rgba(214,158,46,0.16); border: 1px solid rgba(214,158,46,0.45); border-radius: 10px; padding: 10px; font-size: 0.84rem; color: #b7791f; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span id="existingBarcodeText"></span>
+          <button type="button" id="switchToRestockExistingBtn" class="btn btn-warning" style="padding: 4px 10px; font-size: 0.78rem;">
+            <i class="fa-solid fa-plus"></i> โหลดรายการนี้เพื่อเติมสต็อก
+          </button>
+        </div>
+
+        <div>
+          <label class="modal-field-label">ชื่อครุภัณฑ์:</label>
+          <input type="text" id="itemNameInput" class="form-control" placeholder="เช่น เครื่องโปรเจคเตอร์ Epson, โต๊ะคอมพิวเตอร์" />
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label">หมวดหมู่ครุภัณฑ์:</label>
+            <input type="text" id="itemCategoryInput" class="form-control" placeholder="เช่น โสตทัศนูปกรณ์ / คอมพิวเตอร์" />
+          </div>
+          <div>
+            <label class="modal-field-label">หน่วยนับ:</label>
+            <input type="text" id="itemUnitInput" class="form-control" placeholder="เช่น เครื่อง, ตัว, ชุด" value="เครื่อง" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label">จำนวนทั้งหมดในคลัง:</label>
+            <input type="number" id="itemTotalQtyInput" class="form-control" min="0" value="1" />
+          </div>
+          <div>
+            <label class="modal-field-label" style="color: #38a169;">จำนวนคงเหลือพร้อมเบิก:</label>
+            <input type="number" id="itemStockQtyInput" class="form-control" min="0" value="1" />
+          </div>
+        </div>
+
+        <div>
+          <label class="modal-field-label">จุดจัดเก็บในคลัง:</label>
+          <input type="text" id="itemLocationInput" class="form-control" placeholder="เช่น ห้องพัสดุกลาง ชั้น 1" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelItemModalBtn" class="btn btn-secondary">ยกเลิก</button>
+        <button type="button" id="saveInventoryItemBtn" class="btn btn-primary">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลคลัง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: กำหนดสิทธิ์ผู้ดูแลคลัง -->
+  <div id="permissionsModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-user-shield"></i> กำหนดสิทธิ์ผู้ดูแลคลังครุภัณฑ์</h3>
+        <button type="button" id="closePermModalX">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.84rem; color: var(--textarea-read);">
+          เลือกสมาชิกที่ต้องการให้สิทธิ์เข้ามา <strong>เพิ่มครุภัณฑ์ เช็คยอดคงเหลือ และดูประวัติการเบิกหลังบ้าน</strong> (สมาชิกที่ไม่ได้เลือกจะเห็นเฉพาะหน้าสแกนบาร์โค้ดเบิกของ)
+        </p>
+        <div id="systemUsersPermList" style="display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto;"></div>
+        <div style="display: flex; gap: 6px; margin-top: 6px;">
+          <input type="text" id="manualPermNameInput" class="form-control" placeholder="หรือพิมพ์ชื่อผู้ใช้เพิ่มเติม..." />
+          <button type="button" id="addManualPermNameBtn" class="btn btn-info" style="white-space: nowrap;">+ เพิ่มสิทธิ์</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closePermModalBtn" class="btn btn-primary">เสร็จสิ้น</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: พิมพ์ใบเบิก / พิมพ์ป้ายบาร์โค้ด -->
+  <div id="printModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3 id="printModalTitle"><i class="fa-solid fa-print"></i> พิมพ์เอกสาร</h3>
+        <button type="button" id="closePrintModalX">&times;</button>
+      </div>
+      <div class="modal-body" style="background: #ffffff; color: #111111;">
+        <div id="printableArea" style="padding: 16px; font-family: 'Kanit', sans-serif;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closePrintModalBtn" class="btn btn-secondary">ปิด</button>
+        <button type="button" onclick="window.print()" class="btn btn-primary">
+          <i class="fa-solid fa-print"></i> สั่งพิมพ์
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 5: ป็อปอัพแจ้งเตือน / ยืนยัน / กรอกข้อมูล (แทน alert/confirm/prompt) -->
+  <!-- ========================================================= -->
+  <div id="customSystemDialog" class="modal-backdrop" style="z-index: 3000;">
+    <div class="modal-box" style="max-width: 400px; text-align: center; padding: 26px 22px;">
+      <div id="dialogIconWrap" style="width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 1.65rem; background: rgba(49, 151, 149, 0.16); color: var(--primary-color, #319795);">
+        <i id="dialogIcon" class="fa-solid fa-circle-info"></i>
+      </div>
+      <h3 id="dialogTitle" style="margin: 0 0 8px; font-size: 1.1rem; font-weight: 600; color: var(--modal-text);">แจ้งเตือน</h3>
+      <p id="dialogMessage" style="margin: 0 0 18px; font-size: 0.88rem; color: var(--textarea-read); line-height: 1.55; white-space: pre-line;">ข้อความแจ้งเตือน</p>
+
+      <div id="dialogPromptWrap" style="display: none; margin: 0 0 20px; text-align: left;">
+        <input type="number" id="dialogPromptInput" class="form-control" min="1" value="1" style="text-align: center; font-size: 1.05rem; font-weight: 600;" />
+      </div>
+
+      <div style="display: flex; justify-content: center; gap: 10px;">
+        <button type="button" id="dialogCancelBtn" class="btn btn-secondary" style="display: none; min-width: 100px; justify-content: center;">ยกเลิก</button>
+        <button type="button" id="dialogConfirmBtn" class="btn btn-primary" style="min-width: 115px; justify-content: center;">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 6: หน้าต่างตั้งค่าระบบ (#settingsModal) -->
+  <!-- ========================================================= -->
+  <div id="settingsModal" class="modal-backdrop" style="z-index: 2500;">
+    <div class="modal-box" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-gear"></i> ตั้งค่าระบบ</h3>
+        <button type="button" id="closeSettingsModalX">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+          <div>
+            <div style="font-weight: 600; font-size: 0.94rem; color: var(--modal-text);">โหมดการแสดงผล (ธีม)</div>
+            <div id="settingsThemeLabel" style="font-size: 0.8rem; color: var(--textarea-read);">กำลังใช้งาน: โหมดมืด (Dark Mode)</div>
+          </div>
+          <button type="button" id="modalThemeSwitchBtn" class="btn btn-primary" style="white-space: nowrap;">
+            <i class="fa-solid fa-sun"></i> สลับธีม
+          </button>
+        </div>
+
+        <div style="background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="font-weight: 600; font-size: 0.94rem; color: var(--modal-text);">ทางลัดระบบ</div>
+          <a href="../index.html" class="btn btn-outline" style="text-decoration: none; justify-content: center;">
+            <i class="fa-solid fa-house"></i> กลับหน้าหลัก Portal รวมบริการ
+          </a>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closeSettingsModalBtn" class="btn btn-secondary">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- อัปเดตชื่อโรงเรียน โลโก้ ระบบสลับธีม และปุ่มด้านล่าง -->
+  <script type="module">
+    import { SCHOOL_INFO } from "../js/firebase-config.js";
+
+    const schoolName = SCHOOL_INFO?.name || localStorage.getItem('active_school_name');
+    if (schoolName) {
+      document.title = `ระบบเบิกครุภัณฑ์ | ${schoolName}`;
+      const el = document.getElementById('headerSchoolName');
+      if (el) {
+        el.textContent = schoolName;
+        el.style.display = 'inline-block';
+      }
+    }
+
+    // ซิงก์โลโก้โรงเรียนเข้ากรอบสี่เหลี่ยมมุมมนบน Header
+    const logoImg = document.getElementById('appLogo');
+    const faviconEl = document.getElementById('dynamicFavicon');
+
+    function resolveSubpageAssetUrl(rawUrl) {
+      if (!rawUrl) return '';
+      const trimmed = rawUrl.trim();
+      if (!trimmed || trimmed === window.location.href) return '';
+      if (/^(https?:|data:|blob:|\/|\.\.\/)/i.test(trimmed)) return trimmed;
+      return `../${trimmed.replace(/^\.\//, '')}`;
+    }
+
+    function applyHeaderLogoUrl(rawUrl) {
+      if (!logoImg || !rawUrl) return;
+      const finalUrl = resolveSubpageAssetUrl(rawUrl);
+      if (!finalUrl) return;
+      if (logoImg.getAttribute('src') !== finalUrl) {
+        logoImg.src = finalUrl;
+      }
+    }
+
+    const initialCandidate =
+      SCHOOL_INFO?.logo ||
+      SCHOOL_INFO?.logoUrl ||
+      localStorage.getItem('site_logo') ||
+      localStorage.getItem('app_logo') ||
+      localStorage.getItem('school_logo') ||
+      localStorage.getItem('active_school_logo') ||
+      faviconEl?.getAttribute('href') ||
+      '';
+
+    if (initialCandidate) {
+      applyHeaderLogoUrl(initialCandidate);
+    }
+
+    if (faviconEl) {
+      const observer = new MutationObserver(() => {
+        const hrefVal = faviconEl.getAttribute('href');
+        if (hrefVal && (!logoImg.getAttribute('src') || logoImg.style.display === 'none')) {
+          applyHeaderLogoUrl(hrefVal);
+        }
+      });
+      observer.observe(faviconEl, { attributes: true, attributeFilter: ['href'] });
+    }
+
+    // =========================================================
+    // ระบบสลับธีม สว่าง / มืด (#themeToggleBtn & #modalThemeSwitchBtn)
+    // =========================================================
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const modalThemeSwitchBtn = document.getElementById('modalThemeSwitchBtn');
+    const settingsThemeLabel = document.getElementById('settingsThemeLabel');
+
+    function syncThemeUI() {
+      const isDark = document.body.classList.contains('dark-mode');
+      if (themeToggleBtn) {
+        themeToggleBtn.innerHTML = isDark
+          ? '<i class="fa-solid fa-sun"></i>'
+          : '<i class="fa-solid fa-moon"></i>';
+        themeToggleBtn.title = isDark ? 'สลับเป็นโหมดสว่าง (Light Mode)' : 'สลับเป็นโหมดมืด (Dark Mode)';
+      }
+      if (settingsThemeLabel) {
+        settingsThemeLabel.textContent = isDark
+          ? 'กำลังใช้งาน: โหมดมืด (Dark Mode)'
+          : 'กำลังใช้งาน: โหมดสว่าง (Light Mode)';
+      }
+      if (modalThemeSwitchBtn) {
+        modalThemeSwitchBtn.innerHTML = isDark
+          ? '<i class="fa-solid fa-sun"></i> เปลี่ยนเป็นโหมดสว่าง'
+          : '<i class="fa-solid fa-moon"></i> เปลี่ยนเป็นโหมดมืด';
+      }
+    }
+
+    function toggleAppTheme() {
+      const isDarkNow = document.body.classList.toggle('dark-mode');
+      const nextTheme = isDarkNow ? 'dark' : 'light';
+      localStorage.setItem('theme', nextTheme);
+      localStorage.setItem('appTheme', nextTheme);
+      syncThemeUI();
+    }
+
+    syncThemeUI();
+    themeToggleBtn?.addEventListener('click', toggleAppTheme);
+    modalThemeSwitchBtn?.addEventListener('click', toggleAppTheme);
+
+    // เชื่อมปุ่มสแกนบาร์โค้ดบน Bottom Nav
+    document.getElementById('bottomNavScanBtn')?.addEventListener('click', () => {
+      document.getElementById('openScannerModalBtn')?.click();
+    });
+
+    // จัดการปุ่มตั้งค่า (#settingsBtn) และปุ่มปิด #settingsModal
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsModal = document.getElementById('settingsModal');
+
+    document.getElementById('closeSettingsModalX')?.addEventListener('click', () => {
+      if (settingsModal) settingsModal.style.display = 'none';
+    });
+    document.getElementById('closeSettingsModalBtn')?.addEventListener('click', () => {
+      if (settingsModal) settingsModal.style.display = 'none';
+    });
+    settingsModal?.addEventListener('click', (e) => {
+      if (e.target === settingsModal) settingsModal.style.display = 'none';
+    });
+
+    if (settingsBtn) {
+      settingsBtn.addEventListener('click', (e) => {
+        const isImp = localStorage.getItem('isImpersonating') === 'true' && Boolean(localStorage.getItem('impersonatedUserId'));
+        if (isImp) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const targetName = localStorage.getItem('inspectorName') || 'ผู้ใช้งาน';
+          if (typeof window.showAssetSystemDialog === 'function') {
+            window.showAssetSystemDialog({
+              title: 'โหมดดูอย่างเดียว',
+              message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้เพื่อความเป็นส่วนตัว`,
+              type: 'lock'
+            });
+          } else {
+            const modal = document.getElementById('customSystemDialog');
+            if (modal) {
+              document.getElementById('dialogTitle').textContent = 'โหมดดูอย่างเดียว';
+              document.getElementById('dialogMessage').textContent = `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้เพื่อความเป็นส่วนตัว`;
+              document.getElementById('dialogCancelBtn').style.display = 'none';
+              document.getElementById('dialogPromptWrap').style.display = 'none';
+              document.getElementById('dialogConfirmBtn').onclick = () => { modal.style.display = 'none'; };
+              modal.style.display = 'flex';
+            }
+          }
+          return;
+        }
+
+        syncThemeUI();
+        if (settingsModal) {
+          settingsModal.style.display = 'flex';
+        }
+      }, true);
+    }
+  </script>
+
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/asset_requisition.js"></script>
+</body>
+</html>

@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="th" class="dark-mode">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบติดตามงานและรายงานความคืบหน้า</title>
+
+  <!-- Favicon Container (อัปเดตอัตโนมัติจากไฟล์กลาง site-branding.js) -->
+  <link rel="icon" id="dynamicFavicon" href="" />
+  <link rel="shortcut icon" href="" />
+  <link rel="apple-touch-icon" href="" />
+
+  <!-- โหลดโลโก้และ Favicon จากไฟล์กลางทันที -->
+  <script type="module" src="../js/site-branding.js"></script>
+
+  <!-- Google Fonts: Kanit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Stylesheet แยกไฟล์ -->
+  <link rel="stylesheet" href="../css/tasks.css?v=6" />
+</head>
+<body>
+  <!-- ================= TOP NAVBAR (คลิกที่โลโก้เพื่อกลับหน้าหลัก Portal) ================= -->
+  <header class="top-navbar">
+    <div class="nav-container">
+      <div class="nav-brand">
+        <a href="../index.html" style="display: flex; align-items: center; text-decoration: none;" title="กลับหน้าหลัก Portal">
+          <div class="logo-frame">
+            <img
+              id="headerBrandLogo"
+              alt="โลโก้สถานศึกษา"
+              class="app-logo"
+              onload="if(this.getAttribute('src')){ this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none'; }"
+              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+              style="display: none;"
+            />
+            <i class="fa-solid fa-list-check fallback-icon" style="display: inline-block; color: var(--primary-color, #319795); font-size: 1.35rem;"></i>
+          </div>
+        </a>
+        <div class="nav-title-group">
+          <h1>ระบบติดตามงานและรายงานความคืบหน้า</h1>
+          <div class="nav-subtitle-row">
+            <span class="nav-subtitle-dot"></span>
+            <p id="schoolBadgeText">ภาคเรียนที่ 1 • ระบบบริหารจัดการและติดตามผลปฏิบัติงาน</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <!-- ปุ่มตั้งค่าระบบ -->
+        <button type="button" id="settingsBtn" class="nav-settings-btn" title="ตั้งค่าระบบ">
+          <i class="fa-solid fa-gear" style="color: var(--primary-color, #319795);"></i>
+          <span>ตั้งค่า</span>
+        </button>
+
+        <!-- ปุ่มโปรไฟล์ / สถานะผู้ใช้ -->
+        <a href="login.html" class="user-profile-pill" id="userInfoPill">
+          <i class="fa-solid fa-circle-user" id="userStatusIcon"></i>
+          <span id="currentUserName">กำลังโหลด...</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="main-container">
+    <!-- แถบควบคุมหลัก & สถานะสิทธิ์ -->
+    <section class="toolbar-card">
+      <div class="toolbar-top-row">
+        <div class="semester-info-group">
+          <span class="semester-pill">
+            <i class="fa-solid fa-calendar-check"></i> ภาคเรียนที่ <strong id="currentSemesterDisplay">1</strong>
+          </span>
+          <span class="role-badge-pill" id="currentUserRoleTag">ผู้รับมอบหมายงาน</span>
+        </div>
+
+        <div class="action-buttons-group">
+          <!-- ปุ่มจัดการสิทธิ์หัวหน้างาน (แสดงเฉพาะ Admin) -->
+          <button type="button" id="openManageLeadersBtn" class="btn btn-outline" style="display: none;">
+            <i class="fa-solid fa-user-shield" style="color: #38bdf8;"></i>
+            <span>จัดการสิทธิ์หัวหน้างาน</span>
+          </button>
+
+          <!-- ปุ่มเพิ่มงานใหม่ (แสดงเฉพาะ Admin หรือ หัวหน้างาน/ผู้มอบหมายงาน) -->
+          <button type="button" id="openCreateTaskBtn" class="btn btn-primary" style="display: none;">
+            <i class="fa-solid fa-plus"></i>
+            <span>มอบหมายงานใหม่</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- แถบสถานะสิทธิ์ผู้ใช้ -->
+      <div class="permission-banner">
+        <div id="permissionStatusText" style="color: var(--text-main);">
+          <i class="fa-solid fa-spinner fa-spin"></i> กำลังตรวจสอบสิทธิ์การใช้งาน...
+        </div>
+      </div>
+    </section>
+
+    <!-- การ์ดสรุปสถิติงาน 4 ช่อง -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue"><i class="fa-solid fa-layer-group"></i></div>
+        <div class="stat-info">
+          <span class="stat-num" id="statTotalTasks">0</span>
+          <span class="stat-label">งานทั้งหมด</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon yellow"><i class="fa-solid fa-hourglass-half"></i></div>
+        <div class="stat-info">
+          <span class="stat-num" id="statPendingTasks">0</span>
+          <span class="stat-label">รอรับงาน</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon cyan"><i class="fa-solid fa-person-digging"></i></div>
+        <div class="stat-info">
+          <span class="stat-num" id="statInProgressTasks">0</span>
+          <span class="stat-label">กำลังดำเนินการ</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="stat-info">
+          <span class="stat-num" id="statCompletedTasks">0</span>
+          <span class="stat-label">เสร็จสิ้นแล้ว</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- แถบค้นหาและตัวกรองสถานะ -->
+    <section class="filter-bar">
+      <div class="filter-tabs" id="statusFilterTabs">
+        <button type="button" class="tab-btn active" data-filter="all">ทั้งหมด</button>
+        <button type="button" class="tab-btn" data-filter="pending">รอรับงาน</button>
+        <button type="button" class="tab-btn" data-filter="in_progress">กำลังดำเนินการ</button>
+        <button type="button" class="tab-btn" data-filter="overdue">งานล่าช้า</button>
+        <button type="button" class="tab-btn" data-filter="completed">เสร็จสิ้น</button>
+      </div>
+
+      <div class="search-wrap">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="taskSearchInput" class="form-control" placeholder="ค้นหาชื่องาน, รายละเอียด หรือผู้รับผิดชอบ..." />
+      </div>
+    </section>
+
+    <!-- รายการการ์ดงาน -->
+    <section id="tasksListGrid" class="tasks-grid">
+      <div class="empty-state">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        <p>กำลังโหลดรายการงาน...</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL 1: แอดมิน/หัวหน้างานสร้างหรือแก้ไขการมอบหมายงาน (กล่องเลือกใหญ่ กดง่าย) -->
+  <!-- ======================================================================== -->
+  <div class="modal-backdrop" id="taskFormModal">
+    <div class="modal-box" style="max-width: 680px;">
+      <div class="modal-header">
+        <h2 id="taskFormModalTitle">
+          <i class="fa-solid fa-file-circle-plus" style="color: var(--primary-color);"></i>
+          <span>มอบหมายงานใหม่</span>
+        </h2>
+        <button type="button" class="modal-close-btn" id="closeTaskFormModal">&times;</button>
+      </div>
+
+      <form id="taskForm" style="display: flex; flex-direction: column; overflow: hidden;">
+        <div class="modal-body">
+          <input type="hidden" id="editTaskId" value="" />
+
+          <div class="form-group">
+            <label for="taskTitleInput">หัวข้องานที่มอบหมาย <span class="req">*</span></label>
+            <input type="text" id="taskTitleInput" class="form-control" placeholder="เช่น จัดเตรียมเอกสารประเมินห้องปฏิบัติการ" required />
+          </div>
+
+          <div class="form-group">
+            <label for="taskDescInput">รายละเอียดคำสั่ง / ขอบเขตงาน</label>
+            <textarea id="taskDescInput" class="form-control" rows="2" placeholder="ระบุรายละเอียด สิ่งที่ต้องดำเนินการ หรือหมายเหตุเพิ่มเติม..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <div class="assignee-picker-header">
+              <label style="margin: 0; font-size: 0.9rem; color: var(--text-heading);">
+                ผู้ได้รับมอบหมาย (เลือกได้มากกว่า 1 คน) <span class="req">*</span>
+              </label>
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span id="selectedAssigneesCount" class="selected-count-pill">เลือกแล้ว 0 คน</span>
+                <button type="button" id="selectAllAssigneesBtn" class="mini-pill-btn">เลือกทั้งหมด</button>
+                <button type="button" id="clearAllAssigneesBtn" class="mini-pill-btn danger">ล้าง</button>
+              </div>
+            </div>
+
+            <!-- แสดงแท็กชื่อคนที่เลือกแล้ว (กด X เพื่อเอาออกได้ทันที) -->
+            <div id="selectedAssigneesChipsBar" class="selected-chips-bar">
+              <span class="empty-chip-hint">ยังไม่ได้เลือกผู้รับผิดชอบ (แตะที่รายชื่อด้านล่างเพื่อเลือก)</span>
+            </div>
+
+            <div class="assignee-search-wrap">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="assigneeSearchInput" class="form-control" placeholder="พิมพ์ชื่อเพื่อค้นหาบุคลากร..." />
+            </div>
+
+            <div id="taskAssigneeMultiList" class="assignee-multi-box">
+              <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 0.9rem;">
+                -- กำลังโหลดรายชื่อบุคลากร --
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="taskDueDateTimeInput">วันและเวลากำหนดส่งงาน <span class="req">*</span></label>
+              <input type="datetime-local" id="taskDueDateTimeInput" class="form-control" required />
+            </div>
+
+            <div class="form-group">
+              <label for="taskPrioritySelect">ระดับความเร่งด่วน</label>
+              <select id="taskPrioritySelect" class="form-control">
+                <option value="normal">ปกติ (Normal)</option>
+                <option value="high">เร่งด่วน (High)</option>
+                <option value="urgent">ด่วนที่สุด (Urgent)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancelTaskFormBtn">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" id="saveTaskSubmitBtn">
+            <i class="fa-solid fa-paper-plane"></i> บันทึกและมอบหมายงาน
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL 2: แอดมินจัดการสิทธิ์ "หัวหน้างาน / ผู้มอบหมายงาน" -->
+  <!-- ======================================================================== -->
+  <div class="modal-backdrop" id="manageLeadersModal">
+    <div class="modal-box" style="max-width: 620px;">
+      <div class="modal-header">
+        <h2>
+          <i class="fa-solid fa-user-shield" style="color: #38bdf8;"></i>
+          <span>จัดการสิทธิ์หัวหน้างาน / ผู้มอบหมายงาน</span>
+        </h2>
+        <button type="button" class="modal-close-btn" id="closeManageLeadersModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="assigner-readonly-note" style="margin-bottom: 4px;">
+          <i class="fa-solid fa-circle-info" style="color: #38bdf8; font-size: 1.05rem;"></i>
+          <span>ผู้ดูแลระบบ (Admin) สามารถเปิดสิทธิ์ให้บุคลากรเป็น <strong>"หัวหน้างาน / ผู้มอบหมายงาน"</strong> เพื่อมอบหมายและติดตามงานได้ ส่วนผู้ที่ไม่ได้เปิดสิทธิ์จะเป็น <strong>"ผู้รับมอบหมายงาน"</strong></span>
+        </div>
+
+        <div class="assignee-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="leaderSearchInput" class="form-control" placeholder="ค้นหาชื่อบุคลากรเพื่อกำหนดสิทธิ์..." />
+        </div>
+
+        <div id="leadersManageList" class="leaders-manage-list">
+          <div style="padding: 18px; text-align: center; color: var(--text-muted);">กำลังโหลดรายชื่อบุคลากร...</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="doneManageLeadersBtn">
+          <i class="fa-solid fa-check"></i> เสร็จสิ้น
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL 3: รายละเอียดงาน, ปุ่มรับงาน & รายงานความคืบหน้า (Timeline) -->
+  <!-- ======================================================================== -->
+  <div class="modal-backdrop" id="progressModal">
+    <div class="modal-box" style="max-width: 680px;">
+      <div class="modal-header">
+        <h2>
+          <i class="fa-solid fa-chart-line" style="color: var(--primary-color);"></i>
+          <span>ติดตามงานและรายงานความคืบหน้า</span>
+        </h2>
+        <button type="button" class="modal-close-btn" id="closeProgressModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- ข้อมูลหัวข้องาน -->
+        <div class="detail-summary-box" id="progressTaskHeaderBox"></div>
+
+        <!-- กล่องกดรับงาน (แสดงเฉพาะผู้ได้รับมอบหมาย เมื่องานยังอยู่ในสถานะ "รอรับงาน") -->
+        <div class="accept-task-box" id="acceptTaskSection" style="display: none;">
+          <div style="display: flex; align-items: flex-start; gap: 12px;">
+            <div class="accept-task-icon">
+              <i class="fa-solid fa-hand-holding-heart"></i>
+            </div>
+            <div style="flex: 1;">
+              <h4 style="font-size: 0.96rem; color: var(--text-heading); margin-bottom: 4px;">
+                คุณได้รับมอบหมายงานนี้ — กรุณากดยืนยันรับงานก่อนเริ่มดำเนินการ
+              </h4>
+              <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5;">
+                เมื่อกดรับงานแล้ว สถานะงานจะเปลี่ยนเป็น <strong>"กำลังดำเนินการ"</strong> และระบบจะเปิดให้คุณบันทึกรายงานความคืบหน้าได้ทันที
+              </p>
+              <button type="button" class="btn btn-primary" id="confirmAcceptTaskBtn">
+                <i class="fa-solid fa-circle-check"></i> ยืนยันรับมอบหมายงาน
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- กล่องแจ้งเตือนสำหรับผู้มอบหมาย (ดูได้อย่างเดียว ไม่ให้ปรับสถานะแทนผู้รับงาน) -->
+        <div class="assigner-readonly-note" id="assignerReadonlyNote" style="display: none;">
+          <i class="fa-solid fa-circle-info" style="color: #38bdf8;"></i>
+          <span>คุณอยู่ในมุมมองผู้มอบหมายงาน (สามารถติดตามความคืบหน้าและประวัติการรายงานได้ ส่วนการกดรับงานและอัปเดตสถานะจะเป็นหน้าที่ของผู้รับผิดชอบ)</span>
+        </div>
+
+        <!-- ฟอร์มส่งรายงานความคืบหน้า (แสดงเฉพาะผู้รับผิดชอบที่กดรับงานแล้ว) -->
+        <div class="report-form-box" id="progressUpdateSection" style="display: none;">
+          <h4><i class="fa-solid fa-pen-to-square"></i> บันทึกรายงานความคืบหน้าล่าสุด</h4>
+
+          <form id="progressReportForm">
+            <input type="hidden" id="progressTaskId" value="" />
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="progressStatusSelect">อัปเดตสถานะงาน</label>
+                <select id="progressStatusSelect" class="form-control">
+                  <option value="in_progress" selected>กำลังดำเนินการ</option>
+                  <option value="completed">ดำเนินการเสร็จสิ้น (100%)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="progressPercentRange">
+                  ความคืบหน้าในขณะนี้: <strong id="progressPercentLabel" style="color: var(--primary-color);">50%</strong>
+                </label>
+                <div style="display: flex; align-items: center; gap: 10px; margin-top: 6px;">
+                  <input type="range" id="progressPercentRange" min="0" max="100" step="5" value="50" class="custom-range" style="margin-top: 0; flex: 1;" />
+                  <div style="display: inline-flex; align-items: center; gap: 4px; width: 84px;">
+                    <input type="number" id="progressPercentNumber" min="0" max="100" value="50" class="form-control" style="padding: 5px 8px; text-align: center; font-weight: 600;" />
+                    <span style="font-size: 0.85rem; color: var(--text-muted);">%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="progressNoteInput">รายละเอียดผลการดำเนินงาน / ปัญหาอุปสรรค <span class="req">*</span></label>
+              <textarea id="progressNoteInput" class="form-control" rows="3" placeholder="พิมพ์รายงานความคืบหน้า เช่น ดำเนินการรวบรวมข้อมูลแล้ว 50% อยู่ระหว่างตรวจสอบเอกสาร..." required></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end;">
+              <button type="submit" class="btn btn-primary" id="submitProgressBtn">
+                <i class="fa-solid fa-check-circle"></i> ส่งรายงานความคืบหน้า
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- ประวัติการรายงานความคืบหน้า (Timeline) -->
+        <div class="timeline-section">
+          <h4><i class="fa-solid fa-clock-rotate-left"></i> ประวัติการรับงานและรายงานความคืบหน้า</h4>
+          <div id="progressTimelineList" class="timeline-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================== -->
+  <!-- MODAL 4: ตั้งค่าระบบและการแสดงผล -->
+  <!-- ======================================================================== -->
+  <div class="modal-overlay" id="settingsModal" style="display: none;">
+    <div class="modal-card" style="max-width: 500px; width: 90%; background: var(--modal-bg); border: 1px solid var(--border-strong); border-radius: 16px; padding: 20px; color: var(--text-main);">
+      <div class="modal-header" style="padding: 0 0 12px 0; background: none;">
+        <h3 style="margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 8px; color: var(--text-heading);">
+          <i class="fa-solid fa-sliders" style="color: var(--primary-color);"></i>
+          <span>ตั้งค่าระบบและการแสดงผล</span>
+        </h3>
+        <button class="modal-close-btn" id="closeSettingsModal" type="button">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding: 15px 0 0 0;">
+        <div style="background: var(--card-sub-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; display: flex; align-items: center; gap: 8px;">
+          <i class="fa-solid fa-user-circle" style="font-size: 1.2rem; color: var(--text-muted);"></i>
+          <span>สถานะปัจจุบัน: <strong id="settingsUserRoleText" style="color: #38bdf8;">กำลังโหลด...</strong></span>
+        </div>
+
+        <!-- 1. ส่วนตั้งค่าข้อมูลส่วนตัว -->
+        <div id="nameSettingContainer" style="display: none; flex-direction: column; gap: 10px; border-bottom: 1px dashed var(--border-color); padding-bottom: 14px;">
+          <label style="font-size: 0.85rem; font-weight: 500; color: var(--text-heading); display: block;">ข้อมูลโปรไฟล์ผู้ตรวจ</label>
+          <div style="display: flex; gap: 8px;">
+            <select id="profileTitleSelect" class="form-control" style="width: auto;">
+              <option value="นาย">นาย</option>
+              <option value="นางสาว">นางสาว</option>
+              <option value="นาง">นาง</option>
+              <option value="ดร.">ดร.</option>
+              <option value="ผศ.">ผศ.</option>
+              <option value="รศ.">รศ.</option>
+              <option value="ศ.">ศ.</option>
+            </select>
+            <input type="text" id="profileNameInput" placeholder="ชื่อ-นามสกุล" class="form-control" style="flex: 1;" />
+          </div>
+
+          <label style="font-size: 0.85rem; font-weight: 500; color: var(--text-heading); display: block; margin-top: 4px;">ห้องเรียนที่รับผิดชอบดูแล</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" id="settingsRoomInput" placeholder="เช่น 232 หรือพิมพ์ห้องเพิ่ม" class="form-control" style="flex: 1;" />
+            <button id="settingsAddRoomBtn" type="button" class="btn btn-primary" style="padding: 6px 12px;">+ เพิ่ม</button>
+          </div>
+
+          <div id="settingsRoomChips" style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;"></div>
+
+          <div style="margin-top: 4px;">
+            <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">เลือกห้องที่มีในระบบทันที:</span>
+            <div id="availableRoomChipsContainer" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+          </div>
+
+          <button id="saveProfileNameBtn" type="button" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 6px;">
+            <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัวและห้อง
+          </button>
+        </div>
+
+        <!-- 2. ส่วนตั้งค่าธีมและสี -->
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <label style="font-size: 0.85rem; font-weight: 500; color: var(--text-heading); display: block;">การแสดงผลและธีม (Appearance)</label>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; background: var(--card-sub-bg); padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-color);">
+            <span style="font-size: 0.85rem;">สลับธีมมืด / สว่าง</span>
+            <button id="modalThemeToggleBtn" type="button" class="btn btn-outline" style="padding: 5px 12px; font-size: 0.8rem;">สลับธีม</button>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; background: var(--card-sub-bg); padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-color);">
+            <span style="font-size: 0.85rem;">เลือกโทนสีหลัก (Primary Color)</span>
+            <input type="color" id="primaryColorPicker" value="#319795" style="border: none; background: none; width: 32px; height: 32px; cursor: pointer;" />
+          </div>
+
+          <button id="resetThemeBtn" type="button" style="background: none; border: 1px dashed #718096; color: var(--text-muted); padding: 6px; border-radius: 8px; font-size: 0.78rem; cursor: pointer; font-family: 'Kanit', sans-serif; margin-top: 4px;">
+            <i class="fa-solid fa-rotate-left"></i> รีเซ็ตเป็นค่าเริ่มต้น
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 0 0 0; margin-top: 12px; justify-content: space-between; background: none;">
+        <span id="appVersionBadge" style="font-size: 0.78rem; color: var(--text-muted); background: var(--card-sub-bg); padding: 3px 10px; border-radius: 12px;">v1.0.1</span>
+        <button id="saveSettingsBtn" type="button" class="btn btn-primary" style="padding: 6px 16px;">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ซิงก์โลโก้สถานศึกษาเข้ากับกรอบโลโก้ด้านบน & บล็อกตั้งค่าในโหมดดูอย่างเดียว -->
+  <script type="module">
+    import { SCHOOL_INFO } from "../js/firebase-config.js";
+
+    const logoImg = document.getElementById('headerBrandLogo');
+    const faviconEl = document.getElementById('dynamicFavicon');
+
+    function resolveSubpageAssetUrl(rawUrl) {
+      if (!rawUrl) return '';
+      const trimmed = rawUrl.trim();
+      if (!trimmed || trimmed === window.location.href) return '';
+      if (/^(https?:|data:|blob:|\/|\.\.\/)/i.test(trimmed)) return trimmed;
+      return `../${trimmed.replace(/^\.\//, '')}`;
+    }
+
+    function applyHeaderLogoUrl(rawUrl) {
+      if (!logoImg || !rawUrl) return;
+      const finalUrl = resolveSubpageAssetUrl(rawUrl);
+      if (!finalUrl) return;
+      if (logoImg.getAttribute('src') !== finalUrl) {
+        logoImg.src = finalUrl;
+      }
+    }
+
+    const initialCandidate =
+      SCHOOL_INFO?.logo ||
+      SCHOOL_INFO?.logoUrl ||
+      localStorage.getItem('site_logo') ||
+      localStorage.getItem('app_logo') ||
+      localStorage.getItem('school_logo') ||
+      localStorage.getItem('active_school_logo') ||
+      faviconEl?.getAttribute('href') ||
+      '';
+
+    if (initialCandidate) {
+      applyHeaderLogoUrl(initialCandidate);
+    }
+
+    if (faviconEl) {
+      const faviconObserver = new MutationObserver(() => {
+        const hrefVal = faviconEl.getAttribute('href');
+        if (hrefVal) applyHeaderLogoUrl(hrefVal);
+      });
+      faviconObserver.observe(faviconEl, { attributes: true, attributeFilter: ['href'] });
+    }
+
+    if (logoImg) {
+      const imgObserver = new MutationObserver(() => {
+        const srcVal = logoImg.getAttribute('src');
+        if (srcVal) applyHeaderLogoUrl(srcVal);
+      });
+      imgObserver.observe(logoImg, { attributes: true, attributeFilter: ['src'] });
+    }
+
+    document.getElementById('settingsBtn')?.addEventListener('click', (e) => {
+      if (localStorage.getItem('isImpersonating') === 'true' && localStorage.getItem('impersonatedUserId')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const targetName = localStorage.getItem('inspectorName') || 'ผู้ใช้งาน';
+        alert(`🔒 โหมดดูอย่างเดียว (กำลังทดสอบสิทธิ์ในฐานะ: ${targetName})\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้เพื่อความเป็นส่วนตัว`);
+      }
+    }, true);
+  </script>
+
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/tasks.js?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบเช็คอินนักศึกษาฝึกงาน</title>
+
+  <!-- Favicon Container -->
+  <link rel="icon" id="dynamicFavicon" href="" />
+  <link rel="shortcut icon" href="" />
+  <link rel="apple-touch-icon" href="" />
+
+  <!-- โหลดระบบตรวจสอบสิทธิ์และแถบแจ้งเตือนโหมดดูอย่างเดียว -->
+  <script type="module" src="../js/permission-guard.js"></script>
+  <script type="module" src="../js/site-branding.js"></script>
+
+  <!-- คุณสมบัติ Web App มือถือ -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="เช็คอินฝึกงาน" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Global Theme & Page CSS -->
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/intern_checkin.css?v=9" />
+</head>
+<body>
+
+  <!-- โหลดธีมและสีหลักจาก localStorage ทันทีเพื่อไม่ให้หน้ากระพริบ -->
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem('theme') || localStorage.getItem('appTheme') || 'dark';
+      if (savedTheme === 'dark') {
+        document.body.classList.add('dark-mode');
+        document.body.classList.remove('light-mode');
+      } else {
+        document.body.classList.remove('dark-mode');
+        document.body.classList.add('light-mode');
+      }
+
+      const savedPrimary = localStorage.getItem('intern_checkin_primary_color');
+      if (savedPrimary) {
+        document.documentElement.style.setProperty('--primary-color', savedPrimary);
+      }
+    })();
+  </script>
+
+  <!-- ================= HEADER BANNER ================= -->
+  <header class="app-header" id="appTopHeader">
+    <div class="header-content">
+      <div class="header-brand">
+        <a href="../index.html" class="brand-home-link" title="กลับหน้าหลัก Portal">
+          <div class="brand-logo-wrapper app-logo-wrapper">
+            <img
+              id="appLogo"
+              alt="โลโก้ระบบ"
+              class="brand-logo app-logo header-logo"
+              onload="if(this.getAttribute('src')){ this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none'; }"
+              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+              style="display: none;"
+            />
+            <i class="fa-solid fa-user-clock fallback-icon" style="display: inline-block; color: var(--primary-color, #319795); font-size: 1.35rem;"></i>
+          </div>
+        </a>
+        <div class="header-title-stack">
+          <h1>ระบบเช็คอินนักศึกษาฝึกงาน</h1>
+          <span id="headerSchoolName" class="header-school-subtitle" style="display: none;"></span>
+        </div>
+      </div>
+
+      <div class="header-actions-group">
+        <span id="roleBadgeHeader" class="role-pill-badge">ผู้เยี่ยมชม</span>
+        <a href="login.html" id="loginTriggerBtn" class="user-status-btn guest-mode" title="คลิกเพื่อเข้าสู่ระบบ">
+          <i class="fa-solid fa-user-shield" id="userStatusIcon"></i>
+          <span id="userStatusText">ผู้เยี่ยมชม (เข้าสู่ระบบ)</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= แถบปุ่มคำสั่งและตัวกรองด้านบน ================= -->
+  <div id="fixedTopControls">
+    <div class="container">
+      <div class="top-action-toolbar">
+        <button type="button" id="openCheckinModalBtn" class="btn btn-primary">
+          <i class="fa-solid fa-clock"></i> ลงเวลาเข้า-ออกงาน
+        </button>
+        <button type="button" id="openRequestLeaveModalBtn" class="btn btn-outline btn-purple">
+          <i class="fa-solid fa-file-medical"></i> แจ้งลาฝึกงาน
+        </button>
+        <button type="button" id="openStudentOffDaysModalBtn" class="btn btn-outline btn-teal">
+          <i class="fa-solid fa-calendar-week"></i> ตั้งวันหยุดฝึกงาน
+        </button>
+        <button type="button" id="openManageLeavesModalBtn" class="btn btn-info" style="display: none;">
+          <i class="fa-solid fa-clipboard-list"></i> อนุมัติการลา <span id="pendingLeaveCountBadge" class="badge badge-out" style="margin-left: 2px; display: none;">0</span>
+        </button>
+        <button type="button" id="openManageHolidaysModalBtn" class="btn btn-outline btn-amber" style="display: none;">
+          <i class="fa-solid fa-calendar-days"></i> วันหยุดราชการ
+        </button>
+        <button type="button" id="openRetroCheckinModalBtn" class="btn btn-warning" style="display: none;">
+          <i class="fa-solid fa-calendar-plus"></i> เพิ่มเวลา/ลาย้อนหลัง
+        </button>
+        <button type="button" id="openManageClassRoomsModalBtn" class="btn btn-info" style="display: none;">
+          <i class="fa-solid fa-chalkboard-user"></i> จัดการห้องเรียน & ครูที่ปรึกษา
+        </button>
+        <button type="button" id="openManageLocationsModalBtn" class="btn btn-outline btn-sky" style="display: none;">
+          <i class="fa-solid fa-map-location-dot"></i> สถานที่ฝึกงาน (GPS)
+        </button>
+        <button type="button" id="openAddInternModalBtn" class="btn btn-success" style="display: none;">
+          <i class="fa-solid fa-user-plus"></i> เพิ่มนักศึกษาฝึกงาน
+        </button>
+        <button type="button" id="openCheckinConfigModalBtn" class="btn btn-outline" style="display: none;" title="ตั้งค่าเวลาและเงื่อนไขส่วนกลาง">
+          <i class="fa-solid fa-sliders"></i> ตั้งค่าส่วนกลาง
+        </button>
+        <button type="button" id="openPermissionsModalBtn" class="btn btn-warning" style="display: none;">
+          <i class="fa-solid fa-user-shield"></i> สิทธิ์ผู้ดูแลทุกห้อง
+        </button>
+        <button type="button" id="exportAllCsvBtn" class="btn btn-outline btn-teal" style="display: none;">
+          <i class="fa-solid fa-file-csv"></i> ส่งออกรายงาน (.CSV)
+        </button>
+      </div>
+    </div>
+
+    <button type="button" id="toggleTopControlsBtn" title="ซ่อนหรือแสดงแถบเมนูคำสั่ง">
+      <i class="fa-solid fa-chevron-up"></i> <span>ซ่อนแถบเมนู</span>
+    </button>
+  </div>
+
+  <!-- ================= พื้นที่เนื้อหาหลัก ================= -->
+  <main class="intern-main-container">
+    <div id="firestoreAlertBanner" class="firestore-alert-banner"></div>
+
+    <!-- ส่วนบนสำหรับนักศึกษาฝึกงานทั่วไป -->
+    <div id="internHeroWrapper" style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="checkin-hero-card">
+        <div class="room-header">
+          <div class="room-title-group">
+            <h2><i class="fa-solid fa-user-check"></i> ระบบลงเวลาและติดตามการฝึกงาน</h2>
+            <span class="room-sub-tag">GPS & Time Attendance</span>
+          </div>
+          <span class="room-sub-tag" id="heroLocationBadgeText">อาชีวศึกษาระบบทวิภาคี / ฝึกประสบการณ์วิชาชีพ</span>
+        </div>
+
+        <div class="checkin-hero-body">
+          <div class="hero-icon-box">
+            <i class="fa-solid fa-user-clock"></i>
+          </div>
+          <div class="live-date-display" id="liveDateDisplay">กำลังโหลดวันที่...</div>
+          <div class="live-clock-display" id="liveClockDisplay">00:00:00</div>
+          <div id="todayMyStatusBanner" class="today-status-banner"></div>
+          <div class="hero-action-buttons">
+            <button type="button" id="heroCheckInBtn" class="checkin-big-btn">
+              <i class="fa-solid fa-right-to-bracket"></i> เช็คอินเข้างาน (Check-In)
+            </button>
+            <button type="button" id="heroCheckOutBtn" class="checkout-big-btn" style="display: none;">
+              <i class="fa-solid fa-right-from-bracket"></i> เช็คเอาท์ออกงาน (Check-Out)
+            </button>
+            <button type="button" id="heroRequestLeaveBtn" class="btn btn-outline btn-purple hero-secondary-btn">
+              <i class="fa-solid fa-file-medical"></i> แจ้งลาฝึกงาน
+            </button>
+            <button type="button" id="heroOffDaysBtn" class="btn btn-outline btn-teal hero-secondary-btn">
+              <i class="fa-solid fa-calendar-week"></i> ตั้งวันหยุดฝึกงาน
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ตัวกรองและสถิติภาพรวมสำหรับแอดมิน & ครูที่ปรึกษา -->
+    <div id="supervisorTopFilterSection" style="display: none; flex-direction: column; gap: 12px;">
+      <div class="panel-card compact-panel">
+        <div class="panel-toolbar">
+          <div class="filter-inline-group">
+            <label for="filterClassRoomSelect" class="filter-inline-label">
+              <i class="fa-solid fa-door-open" style="color: var(--primary-color);"></i> เลือกห้องเรียน:
+            </label>
+            <select id="filterClassRoomSelect" class="modal-input filter-room-select">
+              <option value="ALL">-- แสดงทุกห้องเรียนที่ดูแล --</option>
+            </select>
+          </div>
+          <div class="filter-date-status">
+            <span>กำลังแสดงข้อมูลของ: <strong id="selectedDateDisplayText" style="color: var(--primary-color);">วันนี้</strong></span>
+            <span id="selectedDateHolidayBannerBadge" style="display: none;"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Stats (1 แถว 6 การ์ดบนเดสก์ท็อป) -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">นักศึกษาฝึกงานในห้อง</div>
+            <div class="stat-value" id="statTotalInterns" style="color: #38bdf8;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(56, 189, 248, 0.16); color: #38bdf8;">
+            <i class="fa-solid fa-users"></i>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">เช็คอินแล้ว</div>
+            <div class="stat-value" id="statCheckedInToday" style="color: #22c55e;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(34, 197, 94, 0.16); color: #22c55e;">
+            <i class="fa-solid fa-user-check"></i>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">มาสาย</div>
+            <div class="stat-value" id="statLateToday" style="color: #f59e0b;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(245, 158, 11, 0.16); color: #f59e0b;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">ลาฝึกงาน (อนุมัติ)</div>
+            <div class="stat-value" id="statLeaveToday" style="color: #a78bfa;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(167, 139, 250, 0.16); color: #a78bfa;">
+            <i class="fa-solid fa-file-medical"></i>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">วันหยุดฝึกงาน / ราชการ</div>
+            <div class="stat-value" id="statHolidayToday" style="color: var(--primary-color, #319795);">0</div>
+          </div>
+          <div class="stat-icon" style="background: var(--badge-bg); color: var(--primary-color, #319795);">
+            <i class="fa-solid fa-umbrella-beach"></i>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label" id="statAbsentLabel">ยังไม่เช็คอิน</div>
+            <div class="stat-value" id="statAbsentToday" style="color: #ef4444;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(239, 68, 68, 0.16); color: #ef4444;">
+            <i class="fa-solid fa-user-xmark"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- แถบแท็บหลัก -->
+    <div id="mainUnifiedTabsSection" style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="tabs-bar" id="mainTabsBar">
+        <button type="button" class="tab-btn supervisor-only-tab active" data-tab="internRosterTab">
+          <i class="fa-solid fa-address-book"></i> ทะเบียนนักศึกษา & ชั่วโมงสะสม (แยกห้อง)
+        </button>
+        <button type="button" class="tab-btn supervisor-only-tab" data-tab="todayStatusTab">
+          <i class="fa-solid fa-clipboard-check"></i> การลงเวลา & ลาประจำวัน
+        </button>
+        <button type="button" class="tab-btn" data-tab="myHistoryTab">
+          <i class="fa-solid fa-clock-rotate-left"></i> ประวัติการลงเวลา & การลาของฉัน
+        </button>
+      </div>
+
+      <!-- Tab 1: ทะเบียนนักศึกษา & ชั่วโมงสะสม -->
+      <div id="internRosterTab" class="panel-card">
+        <div class="room-header">
+          <div class="room-title-group">
+            <h2><i class="fa-solid fa-address-book"></i> ทะเบียนนักศึกษาฝึกงาน & ชั่วโมงสะสม</h2>
+            <span class="room-sub-tag">คลิกชื่อเพื่อดูประวัติการลงเวลาและการลารายบุคคล</span>
+          </div>
+          <div class="header-inline-search">
+            <input type="text" id="searchRosterInput" class="modal-input" placeholder="ค้นหารหัสนักศึกษา, ชื่อ-สกุล, ห้องเรียน (เช่น HIT-2/1), สถานที่..." />
+          </div>
+        </div>
+        <div class="panel-card-body">
+          <div id="internRosterGroupedContainer" style="display: flex; flex-direction: column; gap: 14px;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: การลงเวลาประจำวัน -->
+      <div id="todayStatusTab" class="panel-card" style="display: none;">
+        <div class="room-header">
+          <div class="room-title-group">
+            <h2><i class="fa-solid fa-clipboard-check"></i> รายการลงเวลา & การลาประจำวัน</h2>
+            <span class="room-sub-tag">ตรวจสอบสถานะรายวัน (ยังไม่เช็คอินหลัง 12:00 น. = ขาดฝึกงาน)</span>
+          </div>
+        </div>
+        <div class="panel-card-body">
+          <div class="daily-filter-bar">
+            <button type="button" id="tabAddRetroLogBtn" class="btn btn-warning" style="display: none;">
+              <i class="fa-solid fa-calendar-plus"></i> เพิ่มเวลา/ลาย้อนหลัง
+            </button>
+            <div class="panel-search-group">
+              <input type="date" id="filterLogDateInput" class="modal-input" style="max-width: 165px;" />
+              <button type="button" id="resetLogDateTodayBtn" class="btn btn-outline" title="กลับไปวันที่ปัจจุบัน">
+                วันนี้
+              </button>
+              <input type="text" id="searchDailyLogsInput" class="modal-input" placeholder="ค้นหาชื่อนักศึกษา, รหัส, ห้องเรียน, สถานที่..." style="flex: 1; min-width: 190px;" />
+            </div>
+          </div>
+          <div id="dailyCheckinListContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: ประวัติการลงเวลา & การลาของฉัน -->
+      <div id="myHistoryTab" class="panel-card" style="display: none;">
+        <div class="room-header">
+          <div class="room-title-group">
+            <h2><i class="fa-solid fa-clock-rotate-left"></i> ประวัติการลงเวลา & การลาของฉัน</h2>
+            <span class="room-sub-tag">สรุปสถิติส่วนตัว</span>
+          </div>
+        </div>
+
+        <div class="panel-card-body">
+          <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));">
+            <div class="stat-card">
+              <div>
+                <div class="stat-label">จำนวนวันที่มาฝึกงาน</div>
+                <div class="stat-value" id="myStatDaysPresent" style="color: #22c55e;">0 วัน</div>
+              </div>
+              <div class="stat-icon" style="background: rgba(34, 197, 94, 0.16); color: #22c55e;">
+                <i class="fa-solid fa-calendar-check"></i>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div>
+                <div class="stat-label">จำนวนครั้งที่มาสาย</div>
+                <div class="stat-value" id="myStatDaysLate" style="color: #f59e0b;">0 ครั้ง</div>
+              </div>
+              <div class="stat-icon" style="background: rgba(245, 158, 11, 0.16); color: #f59e0b;">
+                <i class="fa-solid fa-clock"></i>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div>
+                <div class="stat-label">จำนวนวันที่ลา (อนุมัติ)</div>
+                <div class="stat-value" id="myStatDaysLeave" style="color: #a78bfa;">0 วัน</div>
+              </div>
+              <div class="stat-icon" style="background: rgba(167, 139, 250, 0.16); color: #a78bfa;">
+                <i class="fa-solid fa-file-medical"></i>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div>
+                <div class="stat-label">ชั่วโมงฝึกงานสะสมของฉัน</div>
+                <div class="stat-value" id="myStatTotalHours" style="color: var(--primary-color);">0.0 ชม.</div>
+              </div>
+              <div class="stat-icon" style="background: var(--badge-bg); color: var(--primary-color);">
+                <i class="fa-solid fa-hourglass-half"></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-sub-box" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <strong style="font-size: 0.9rem; color: var(--primary-color, #319795);">
+                <i class="fa-solid fa-calendar-week"></i> วันหยุดฝึกงานประจำสัปดาห์ของฉัน: <span id="myWeeklyOffDaysSummaryText" style="color: var(--text-main);">วันเสาร์, วันอาทิตย์</span>
+              </strong>
+              <span id="upcomingPublicHolidaySummaryText" style="font-size: 0.8rem; color: var(--textarea-read);">กำลังตรวจสอบวันหยุดราชการ...</span>
+            </div>
+            <button type="button" id="myHistorySetOffDaysBtn" class="btn btn-outline btn-teal btn-sm">
+              <i class="fa-solid fa-pen"></i> ตั้งค่าวันหยุดของฉัน
+            </button>
+          </div>
+
+          <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <strong style="font-size: 0.94rem; color: #a78bfa;">
+                <i class="fa-solid fa-file-medical"></i> ประวัติการแจ้งลาฝึกงานของฉัน
+              </strong>
+              <button type="button" id="myHistoryRequestLeaveBtn" class="btn btn-outline btn-purple btn-sm">
+                <i class="fa-solid fa-plus"></i> แจ้งลาฝึกงานใหม่
+              </button>
+            </div>
+            <div id="myOwnLeaveRequestsContainer" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <strong style="font-size: 0.96rem; color: var(--text-main);">
+              <i class="fa-solid fa-list-ul" style="color: var(--primary-color);"></i> รายการลงเวลาของฉัน
+            </strong>
+            <div class="panel-search-group" style="max-width: 650px;">
+              <input type="month" id="filterMyHistoryMonthInput" class="modal-input" style="max-width: 175px;" title="เลือกเดือนที่ต้องการดูย้อนหลัง" />
+              <select id="filterMyHistoryStatusSelect" class="modal-input" style="max-width: 185px;">
+                <option value="ALL">สถานะทั้งหมด</option>
+                <option value="ONTIME">ตรงเวลา</option>
+                <option value="LATE">มาสาย</option>
+                <option value="NO_OUT">ยังไม่เช็คเอาท์</option>
+              </select>
+              <button type="button" id="resetMyHistoryFilterBtn" class="btn btn-outline">
+                ทั้งหมด
+              </button>
+              <button type="button" id="printMyOwnTimesheetBtn" class="btn btn-outline btn-teal" style="display: none;">
+                <i class="fa-solid fa-print"></i> พิมพ์ใบลงเวลา
+              </button>
+            </div>
+          </div>
+
+          <div id="myOwnCheckinLogsContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= BOTTOM NAVIGATION BAR ================= -->
+  <nav class="bottom-nav no-print">
+    <button type="button" class="nav-action-btn" id="themeToggleBtn" title="สลับธีม สว่าง/มืด">
+      <i class="fa-solid fa-sun"></i>
+    </button>
+
+    <button type="button" class="nav-save-btn" id="bottomNavCheckinBtn" title="ลงเวลาเข้า-ออกงาน">
+      <i class="fa-solid fa-clock"></i>
+    </button>
+
+    <button type="button" class="nav-action-btn" id="settingsBtn" title="ตั้งค่าระบบ">
+      <i class="fa-solid fa-gear"></i>
+    </button>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: เช็คอินเข้างาน / เช็คเอาท์ออกงาน -->
+  <!-- ========================================================= -->
+  <div id="checkinActionModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3 id="checkinModalTitle"><i class="fa-solid fa-right-to-bracket"></i> เช็คอินเข้างาน (Check-In)</h3>
+        <button type="button" id="closeCheckinModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-sub-box" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div style="font-size: 0.88rem;">เวลาปัจจุบัน: <strong id="modalClockText" style="color: var(--primary-color);">00:00:00</strong></div>
+          <div id="modalTimeRuleBadge"></div>
+        </div>
+
+        <div id="checkinSelectLocationWrap">
+          <label class="modal-field-label" for="checkinTargetLocationSelect">สถานที่ฝึกงานที่เช็คอิน:</label>
+          <select id="checkinTargetLocationSelect" class="modal-input" data-search-placeholder="ค้นหาสถานที่ฝึกงาน..."></select>
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label" for="checkinInternNameInput">ชื่อ-สกุลนักศึกษาฝึกงาน *</label>
+            <input type="text" id="checkinInternNameInput" class="modal-input" placeholder="ระบุชื่อ-นามสกุล" />
+          </div>
+          <div>
+            <label class="modal-field-label" for="checkinInternCodeDeptInput">รหัสนักศึกษา / ห้องเรียน / แผนก</label>
+            <input type="text" id="checkinInternCodeDeptInput" class="modal-input" placeholder="เช่น 68309010062 / HIT-2/2" />
+          </div>
+        </div>
+
+        <!-- GPS Map -->
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span id="gpsStatusText" style="font-size: 0.82rem; font-weight: 500;">กำลังตรวจสอบพิกัด GPS...</span>
+            <button type="button" id="refreshGpsBtn" class="btn btn-outline btn-sm">
+              <i class="fa-solid fa-location-crosshairs"></i> รีเฟรชพิกัด
+            </button>
+          </div>
+          <div id="checkinGpsMap" class="gps-map-box"></div>
+          <div class="map-legend-row">
+            <span><i class="fa-solid fa-location-dot" style="color: #ef4444;"></i> จุดเช็คอินเป้าหมาย</span>
+            <span><i class="fa-solid fa-person-walking" style="color: #38bdf8;"></i> ตำแหน่งของคุณ (สด)</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="modal-field-label" id="checkinNoteLabel" for="checkinDailyNoteInput">บันทึกงานที่ได้รับมอบหมาย / หมายเหตุเข้างาน (ไม่บังคับ):</label>
+          <textarea id="checkinDailyNoteInput" rows="2" class="modal-input" placeholder="ใส่หรือไม่ใส่ก็ได้"></textarea>
+        </div>
+
+        <div>
+          <label class="modal-field-label" id="checkinSelfieLabel">แนบภาพถ่ายยืนยันตัวตน (ไม่บังคับ):</label>
+          <input type="file" id="checkinSelfieInput" accept="image/*" capture="user" style="display: none;" />
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button type="button" id="triggerSelfieBtn" class="btn btn-outline">
+              <i class="fa-solid fa-camera"></i> ถ่ายรูป / เลือกรูปภาพ
+            </button>
+            <button type="button" id="clearSelfieBtn" class="btn btn-outline btn-danger-outline" style="display: none;">
+              <i class="fa-solid fa-trash"></i> ลบรูป
+            </button>
+          </div>
+          <div id="selfiePreviewBox" style="display: none; margin-top: 8px;">
+            <img id="selfiePreviewImg" src="" alt="ตัวอย่างภาพถ่าย" style="max-height: 150px; border-radius: 10px; border: 1px solid var(--modal-border);" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelCheckinModalBtn" class="btn btn-secondary">ยกเลิก</button>
+        <button type="button" id="submitCheckinActionBtn" class="btn btn-success">
+          <i class="fa-solid fa-check-circle"></i> ยืนยันเข้างาน (Check-In)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: จัดการห้องเรียน & กำหนดสิทธิ์ครูที่ปรึกษาประจำห้อง -->
+  <!-- ========================================================= -->
+  <div id="manageClassRoomsModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-chalkboard-user"></i> จัดการห้องเรียน & ครูที่ปรึกษาประจำห้อง</h3>
+        <button type="button" id="closeManageClassRoomsModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" style="gap: 14px;">
+        <p style="font-size: 0.83rem; color: var(--textarea-read); margin: 0;">
+          กำหนดรายชื่อห้องเรียนและผูกครูที่ปรึกษาประจำแต่ละห้อง (พิมพ์รหัสเช่น <strong>hit21</strong> ระบบจะเติมเครื่องหมาย <strong>-</strong> และ <strong>/</strong> เป็น <strong>HIT-2/1</strong> ให้อัตโนมัติ)
+        </p>
+
+        <div id="classRoomsListContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 210px; overflow-y: auto;"></div>
+
+        <hr style="border: 0; border-top: 1px solid var(--modal-border);" />
+
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <strong style="font-size: 0.9rem; color: var(--primary-color);" id="classRoomFormTitle">
+              <i class="fa-solid fa-plus-circle"></i> เพิ่มห้องเรียนใหม่
+            </strong>
+            <button type="button" id="resetClassRoomFormBtn" class="btn btn-outline btn-sm">ล้างฟอร์ม</button>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="crNameInput">รหัสห้องเรียน (เติม - และ / อัตโนมัติ) *</label>
+              <input type="text" id="crNameInput" class="modal-input" placeholder="เช่น HIT-2/1 หรือ HIT-2/2" style="text-transform: uppercase;" />
+            </div>
+            <div>
+              <label class="modal-field-label" for="crDepartmentInput">แผนกวิชา</label>
+              <input type="text" id="crDepartmentInput" class="modal-input" placeholder="เช่น เทคโนโลยีสารสนเทศ" />
+            </div>
+          </div>
+
+          <div>
+            <label class="modal-field-label"><i class="fa-solid fa-user-tie"></i> ครูที่ปรึกษาประจำห้องนี้ (เลือกได้หลายคน):</label>
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-end;">
+              <div style="flex: 1;">
+                <select id="crAdvisorSelect" class="modal-input" data-search-placeholder="ค้นหาชื่อครูที่ปรึกษา...">
+                  <option value="">-- เลือกครูที่ปรึกษาจากรายชื่อในระบบ --</option>
+                </select>
+              </div>
+              <button type="button" id="addCrAdvisorBtn" class="btn btn-outline btn-teal" style="white-space: nowrap;">
+                <i class="fa-solid fa-plus"></i> เพิ่มครู
+              </button>
+            </div>
+            <div id="selectedCrAdvisorsChips" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closeManageClassRoomsModalBtn" class="btn btn-secondary">ปิดหน้าต่าง</button>
+        <button type="button" id="saveClassRoomBtn" class="btn btn-success">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลห้องเรียน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: จัดการสถานที่ฝึกงาน & พิกัด GPS -->
+  <!-- ========================================================= -->
+  <div id="manageLocationsModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 760px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-map-location-dot"></i> จัดการสถานที่ฝึกงาน & พิกัด GPS</h3>
+        <button type="button" id="closeManageLocationsModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" style="gap: 14px;">
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <strong style="font-size: 0.92rem; color: var(--modal-text);">รายการสถานที่ฝึกงานในระบบ (นักศึกษาต่างห้องสามารถใช้สถานที่เดียวกันได้)</strong>
+            <button type="button" id="resetLocationFormBtn" class="btn btn-outline btn-sm">
+              <i class="fa-solid fa-plus"></i> สร้างสถานที่ใหม่
+            </button>
+          </div>
+          <div id="locationsListContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 170px; overflow-y: auto;"></div>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--modal-border);" />
+
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-weight: 600; color: var(--primary-color); font-size: 0.92rem;" id="locationFormModeTitle">
+            <i class="fa-solid fa-plus-circle"></i> เพิ่มสถานที่ฝึกงานใหม่
+          </div>
+
+          <div>
+            <label class="modal-field-label" for="locNameInput">ชื่อสถานประกอบการ / สถานที่ฝึกงาน *</label>
+            <input type="text" id="locNameInput" class="modal-input" placeholder="เช่น วิทยาลัยเทคโนโลยีพณิชยการอยุธยา หรือ บ.เอไอที จำกัด" />
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="locStartTimeInput">เวลาเข้างาน (สายหลังเวลานี้)</label>
+              <input type="time" id="locStartTimeInput" class="modal-input" value="08:30" />
+            </div>
+            <div>
+              <label class="modal-field-label" for="locEndTimeInput">เวลาเลิกงานมาตรฐาน</label>
+              <input type="time" id="locEndTimeInput" class="modal-input" value="16:30" />
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 14px; flex-wrap: wrap;">
+            <label style="font-size: 0.84rem; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+              <input type="checkbox" id="locRequireGpsCheckbox" checked />
+              บังคับเช็คอินเฉพาะในรัศมีสถานที่นี้
+            </label>
+            <label style="font-size: 0.84rem; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+              <input type="checkbox" id="locRequireSelfieCheckbox" />
+              บังคับแนบภาพถ่ายยืนยันตัวตน
+            </label>
+            <label style="font-size: 0.84rem; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+              <input type="checkbox" id="locRequireNoteCheckbox" />
+              บังคับกรอกบันทึกงาน / หมายเหตุ
+            </label>
+          </div>
+
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+              <span style="font-size: 0.8rem; color: var(--textarea-read);">คลิกบนแผนที่ หรือลากหมุดสีแดงเพื่อย้ายจุดเช็คอิน</span>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" id="locUseCurrentGpsBtn" class="btn btn-outline btn-sm">
+                  <i class="fa-solid fa-location-crosshairs"></i> ใช้พิกัดปัจจุบัน
+                </button>
+                <button type="button" id="locToggleLiveTrackBtn" class="btn btn-info btn-sm">
+                  <i class="fa-solid fa-satellite-dish"></i> ติดตามตำแหน่งสด: ปิด
+                </button>
+              </div>
+            </div>
+            <div id="locationEditorMap" class="gps-map-box" style="height: 200px;"></div>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="locLatInput">ละติจูด (Latitude)</label>
+              <input type="number" step="any" id="locLatInput" class="modal-input" placeholder="14.353200" />
+            </div>
+            <div>
+              <label class="modal-field-label" for="locLngInput">ลองจิจูด (Longitude)</label>
+              <input type="number" step="any" id="locLngInput" class="modal-input" placeholder="100.568400" />
+            </div>
+          </div>
+
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px;">
+              <span>รัศมีพื้นที่อนุญาตเช็คอิน:</span>
+              <strong id="locRadiusBadge" style="color: var(--primary-color);">300 เมตร</strong>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center;">
+              <input type="range" id="locRadiusSlider" min="20" max="2000" step="10" value="300" style="flex: 1;" />
+              <input type="number" id="locRadiusInput" class="modal-input" value="300" min="20" max="5000" style="width: 95px;" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closeManageLocationsModalBtn" class="btn btn-secondary">ปิดหน้าต่าง</button>
+        <button type="button" id="saveLocationBtn" class="btn btn-success">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลสถานที่ฝึกงาน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 4: เพิ่ม / แก้ไขข้อมูลนักศึกษาฝึกงาน -->
+  <!-- ========================================================= -->
+  <div id="internProfileModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 id="internProfileModalTitle"><i class="fa-solid fa-user-plus"></i> เพิ่มข้อมูลนักศึกษาฝึกงาน</h3>
+        <button type="button" id="closeInternProfileModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label" for="profClassRoomInput">รหัสห้องเรียน (เติม - และ / อัตโนมัติ) *</label>
+            <input type="text" id="profClassRoomInput" list="classRoomDatalist" class="modal-input" placeholder="เช่น HIT-2/1 หรือ HIT-2/2" style="text-transform: uppercase;" />
+            <datalist id="classRoomDatalist"></datalist>
+          </div>
+          <div>
+            <label class="modal-field-label" for="profLocationIdSelect">สถานที่ฝึกงาน (พิกัด GPS):</label>
+            <select id="profLocationIdSelect" class="modal-input" data-search-placeholder="ค้นหาสถานที่ฝึกงาน...">
+              <option value="">-- ใช้ค่าพิกัดกลางเริ่มต้น --</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label" for="profStudentCodeInput">รหัสนักศึกษา</label>
+            <input type="text" id="profStudentCodeInput" class="modal-input" placeholder="เช่น 68309010062" />
+          </div>
+          <div>
+            <label class="modal-field-label" for="profFullNameInput">ชื่อ-สกุลนักศึกษา *</label>
+            <input type="text" id="profFullNameInput" class="modal-input" placeholder="เช่น นายนาวิน พวงเกตุ" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label" for="profDepartmentInput">แผนก / สาขาวิชา</label>
+            <input type="text" id="profDepartmentInput" class="modal-input" placeholder="เช่น เทคโนโลยีสารสนเทศ" />
+          </div>
+          <div>
+            <label class="modal-field-label" for="profTargetHoursInput">ชั่วโมงฝึกงานเป้าหมาย</label>
+            <input type="number" id="profTargetHoursInput" class="modal-input" value="320" min="1" />
+          </div>
+        </div>
+
+        <!-- ครูที่ปรึกษา / พี่เลี้ยงผู้ดูแล -->
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 8px;">
+          <label class="modal-field-label" for="profSupervisorMemberSelect" style="margin-bottom: 0;">
+            <i class="fa-solid fa-user-tie" style="color: var(--primary-color);"></i> ครูที่ปรึกษา / พี่เลี้ยงผู้ดูแล (เลือกจากสมาชิกในระบบ หรือพิมพ์ระบุเอง):
+          </label>
+          <select id="profSupervisorMemberSelect" class="modal-input" data-search-placeholder="ค้นหาชื่อครู / พี่เลี้ยงในระบบ...">
+            <option value="">-- เลือกครูที่ปรึกษา / พี่เลี้ยงจากสมาชิกในระบบ --</option>
+          </select>
+          <input type="text" id="profSupervisorInput" class="modal-input" placeholder="หรือพิมพ์ชื่อครูที่ปรึกษา / พี่เลี้ยงสถานประกอบการ..." />
+        </div>
+
+        <!-- วันหยุดประจำสัปดาห์ของนักศึกษา -->
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 6px;">
+          <label class="modal-field-label" style="margin-bottom: 0;">
+            <i class="fa-solid fa-calendar-week" style="color: var(--primary-color, #319795);"></i> วันหยุดฝึกงานประจำสัปดาห์ (นักศึกษาสามารถเปลี่ยนเองได้):
+          </label>
+          <div id="profWeeklyOffDaysCheckboxes" style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <label class="day-pill-check"><input type="checkbox" value="0" checked /> อาทิตย์</label>
+            <label class="day-pill-check"><input type="checkbox" value="1" /> จันทร์</label>
+            <label class="day-pill-check"><input type="checkbox" value="2" /> อังคาร</label>
+            <label class="day-pill-check"><input type="checkbox" value="3" /> พุธ</label>
+            <label class="day-pill-check"><input type="checkbox" value="4" /> พฤหัสบดี</label>
+            <label class="day-pill-check"><input type="checkbox" value="5" /> ศุกร์</label>
+            <label class="day-pill-check"><input type="checkbox" value="6" checked /> เสาร์</label>
+          </div>
+        </div>
+
+        <div>
+          <label class="modal-field-label" for="profLinkedUidSelect">ผูกบัญชีผู้ใช้งานในระบบ (ดึงข้อมูลอัตโนมัติเมื่อล็อกอิน):</label>
+          <select id="profLinkedUidSelect" class="modal-input" data-search-placeholder="ค้นหาชื่อสมาชิกเพื่อผูกบัญชี...">
+            <option value="">-- ไม่ผูกบัญชี (ระบุชื่อเองตอนเช็คอิน) --</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelInternProfileModalBtn" class="btn btn-secondary">ยกเลิก</button>
+        <button type="button" id="saveInternProfileBtn" class="btn btn-success">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูล
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 5: ดูรายละเอียด & ประวัติการลงเวลาและการลาของนักศึกษารายบุคคล -->
+  <!-- ========================================================= -->
+  <div id="internDetailModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 740px;">
+      <div class="modal-header">
+        <h3 id="internDetailModalTitle"><i class="fa-solid fa-user-graduate"></i> ข้อมูลนักศึกษา</h3>
+        <button type="button" id="closeInternDetailModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" id="internDetailModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" id="printFromDetailModalBtn" class="btn btn-outline btn-teal">
+          <i class="fa-solid fa-print"></i> พิมพ์ใบลงเวลา
+        </button>
+        <button type="button" id="closeInternDetailModalBtn" class="btn btn-primary">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 6: ตั้งค่าส่วนกลาง -->
+  <!-- ========================================================= -->
+  <div id="checkinConfigModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-sliders"></i> ตั้งค่าเงื่อนไขการเช็คอินส่วนกลาง</h3>
+        <button type="button" id="closeCheckinConfigModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section-title">เวลาปฏิบัติงานมาตรฐาน</div>
+        <div class="modal-sub-box">
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="cfgStartTimeInput">เวลาเข้างานมาตรฐาน</label>
+              <input type="time" id="cfgStartTimeInput" class="modal-input" value="08:30" />
+            </div>
+            <div>
+              <label class="modal-field-label" for="cfgEndTimeInput">เวลาเลิกงานมาตรฐาน</label>
+              <input type="time" id="cfgEndTimeInput" class="modal-input" value="16:30" />
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section-title">เงื่อนไขการลงเวลา (ค่าเริ่มต้นส่วนกลาง)</div>
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 10px;">
+          <label style="font-size: 0.86rem; display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="cfgRequireGpsCheckbox" checked />
+            บังคับเช็คอินเฉพาะในรัศมีพิกัด GPS ที่กำหนด
+          </label>
+          <label style="font-size: 0.86rem; display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="cfgRequireSelfieCheckbox" />
+            บังคับแนบภาพถ่ายยืนยันตัวตนตอนเช็คอิน
+          </label>
+          <label style="font-size: 0.86rem; display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="cfgRequireNoteCheckbox" />
+            บังคับกรอกบันทึกงานที่ได้รับมอบหมาย / หมายเหตุเข้างาน
+          </label>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <span class="settings-section-title" style="margin: 0;">พิกัด GPS กลางเริ่มต้น</span>
+          <button type="button" id="captureCurrentGpsForConfigBtn" class="btn btn-outline btn-sm">
+            <i class="fa-solid fa-location-crosshairs"></i> ดึงพิกัด GPS ปัจจุบัน
+          </button>
+        </div>
+
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="cfgLatInput">ละติจูดกลาง (ถ้ามี)</label>
+              <input type="number" step="any" id="cfgLatInput" class="modal-input" placeholder="14.353200" />
+            </div>
+            <div>
+              <label class="modal-field-label" for="cfgLngInput">ลองจิจูดกลาง (ถ้ามี)</label>
+              <input type="number" step="any" id="cfgLngInput" class="modal-input" placeholder="100.568400" />
+            </div>
+          </div>
+
+          <div>
+            <label class="modal-field-label" for="cfgRadiusMetersInput">รัศมีพื้นที่อนุญาตส่วนกลาง (เมตร)</label>
+            <input type="number" id="cfgRadiusMetersInput" class="modal-input" value="300" min="20" max="5000" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelCheckinConfigModalBtn" class="btn btn-secondary">ยกเลิก</button>
+        <button type="button" id="saveCheckinConfigBtn" class="btn btn-success">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกการตั้งค่า
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 7: กำหนดสิทธิ์ผู้ดูแลทุกห้อง -->
+  <!-- ========================================================= -->
+  <div id="permissionsModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-user-shield"></i> กำหนดสิทธิ์ผู้ดูแลระบบเช็คอิน (ทุกห้อง)</h3>
+        <button type="button" id="closePermissionsModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.84rem; color: var(--textarea-read); margin: 0;">
+          เลือกสมาชิกในระบบที่ต้องการให้ดูแลและจัดการข้อมูลได้ <strong>ทุกห้องเรียน</strong> (หากต้องการให้ครูที่ปรึกษาดูแลเฉพาะห้องของตัวเอง ให้ไปกำหนดในปุ่ม <strong>"จัดการห้องเรียน & ครูที่ปรึกษา"</strong>)
+        </p>
+        <input type="text" id="searchPermUsersInput" class="modal-input" placeholder="ค้นหาชื่อสมาชิกในระบบ..." />
+        <div id="systemUsersPermList" style="display: flex; flex-direction: column; gap: 6px; max-height: 310px; overflow-y: auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closePermissionsModalBtn" class="btn btn-primary">เสร็จสิ้น</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 8: พิมพ์ใบลงเวลาปฏิบัติงาน -->
+  <!-- ========================================================= -->
+  <div id="printModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 780px;">
+      <div class="modal-header no-print">
+        <h3 id="printModalTitle"><i class="fa-solid fa-print"></i> ใบลงเวลาปฏิบัติงานนักศึกษาฝึกงาน</h3>
+        <button type="button" id="closePrintModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" style="background: #ffffff; color: #111111;">
+        <div id="printableArea" style="padding: 16px; font-family: 'Kanit', sans-serif;"></div>
+      </div>
+      <div class="modal-footer no-print">
+        <button type="button" id="closePrintModalBtn" class="btn btn-secondary">ปิด</button>
+        <button type="button" id="triggerPrintBtn" class="btn btn-primary">
+          <i class="fa-solid fa-print"></i> สั่งพิมพ์ / บันทึก PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 9: ป็อปอัพแจ้งเตือน / ยืนยัน / กรอกข้อมูล -->
+  <!-- ========================================================= -->
+  <div id="customSystemDialog" class="modal-overlay" style="z-index: 3000;">
+    <div class="modal-card" style="max-width: 400px; text-align: center; padding: 26px 22px;">
+      <div id="dialogIconWrap" style="width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 1.65rem;">
+        <i id="dialogIcon" class="fa-solid fa-circle-info"></i>
+      </div>
+      <h3 id="dialogTitle" style="margin: 0 0 8px; font-size: 1.1rem; font-weight: 600; color: var(--modal-text);">แจ้งเตือน</h3>
+      <p id="dialogMessage" style="margin: 0 0 18px; font-size: 0.88rem; color: var(--textarea-read); line-height: 1.55; white-space: pre-line;">ข้อความแจ้งเตือน</p>
+
+      <div id="dialogPromptWrap" style="display: none; margin: 0 0 20px; text-align: left;">
+        <input type="text" id="dialogPromptInput" class="modal-input" style="text-align: center; font-size: 1.05rem; font-weight: 600;" />
+      </div>
+
+      <div style="display: flex; justify-content: center; gap: 10px;">
+        <button type="button" id="dialogCancelBtn" class="btn btn-secondary" style="display: none; min-width: 100px;">ยกเลิก</button>
+        <button type="button" id="dialogConfirmBtn" class="btn btn-primary" style="min-width: 115px;">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 10: หน้าต่างตั้งค่าระบบ (#settingsModal) -->
+  <!-- ========================================================= -->
+  <div id="settingsModal" class="modal-overlay" style="z-index: 2500;">
+    <div class="modal-card modal-content" style="max-width: 490px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-gear"></i> ตั้งค่าระบบและการแสดงผล</h3>
+        <button type="button" id="closeSettingsModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" style="gap: 14px;">
+        <div class="settings-section-title">การแสดงผลและหน้าจอ</div>
+
+        <!-- การตั้งค่าธีม -->
+        <div class="settings-item">
+          <div class="settings-item-info">
+            <div class="settings-icon-box" style="background: rgba(49, 151, 149, 0.16); color: var(--primary-color, #319795);">
+              <i class="fa-solid fa-circle-half-stroke"></i>
+            </div>
+            <div>
+              <div class="settings-item-title">โหมดการแสดงผล (ธีม)</div>
+              <div id="settingsThemeLabel" class="settings-item-desc">กำลังใช้งาน: โหมดมืด (Dark Mode)</div>
+            </div>
+          </div>
+          <button type="button" id="modalThemeSwitchBtn" class="btn btn-primary" style="white-space: nowrap;">
+            <i class="fa-solid fa-sun"></i> สลับธีม
+          </button>
+        </div>
+
+        <!-- เลือกโทนสีหลัก -->
+        <div class="settings-item">
+          <div class="settings-item-info">
+            <div class="settings-icon-box" style="background: rgba(168, 85, 247, 0.16); color: #a855f7;">
+              <i class="fa-solid fa-palette"></i>
+            </div>
+            <div>
+              <div class="settings-item-title">โทนสีหลักของระบบ (Primary Color)</div>
+              <div class="settings-item-desc">ปรับเปลี่ยนสีปุ่มและแถบเน้นข้อความตามต้องการ</div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <input type="color" id="primaryColorPicker" value="#319795" style="border: none; background: none; width: 34px; height: 34px; cursor: pointer;" />
+            <button id="resetThemeBtn" type="button" class="btn btn-outline btn-sm btn-icon" title="รีเซ็ตสีเริ่มต้น">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- การตั้งค่าแถบเมนูคำสั่งด้านบน -->
+        <div class="settings-item">
+          <div class="settings-item-info">
+            <div class="settings-icon-box" style="background: rgba(13, 148, 136, 0.16); color: #0d9488;">
+              <i class="fa-solid fa-bars-progress"></i>
+            </div>
+            <div>
+              <div class="settings-item-title">แถบเมนูคำสั่งด้านบน</div>
+              <div id="settingsTopBarStatusText" class="settings-item-desc">สถานะปัจจุบัน: แสดงแถบเมนู</div>
+            </div>
+          </div>
+          <button type="button" id="settingsToggleTopBarBtn" class="btn btn-outline" style="white-space: nowrap;">
+            <i class="fa-solid fa-eye-slash"></i> <span>ซ่อน/แสดง</span>
+          </button>
+        </div>
+
+        <div class="settings-section-title">การจัดการและทางลัดระบบ</div>
+
+        <!-- ทางลัดตั้งค่าส่วนกลาง -->
+        <div class="settings-item" id="settingsAdminConfigRow" style="display: none;">
+          <div class="settings-item-info">
+            <div class="settings-icon-box" style="background: rgba(234, 88, 12, 0.16); color: #ea580c;">
+              <i class="fa-solid fa-sliders"></i>
+            </div>
+            <div>
+              <div class="settings-item-title">เงื่อนไขการเช็คอินส่วนกลาง</div>
+              <div class="settings-item-desc">กำหนดเวลาเข้า-ออกงาน รัศมี GPS และเงื่อนไขเริ่มต้น</div>
+            </div>
+          </div>
+          <button type="button" id="settingsOpenConfigBtn" class="btn btn-warning" style="white-space: nowrap;">
+            <i class="fa-solid fa-sliders"></i> ตั้งค่า
+          </button>
+        </div>
+
+        <!-- กลับหน้าหลัก Portal -->
+        <div class="settings-item">
+          <div class="settings-item-info">
+            <div class="settings-icon-box" style="background: rgba(99, 102, 241, 0.16); color: #6366f1;">
+              <i class="fa-solid fa-house"></i>
+            </div>
+            <div>
+              <div class="settings-item-title">หน้าหลัก Portal รวมบริการ</div>
+              <div class="settings-item-desc">กลับไปยังหน้าเลือกเมนูระบบงานทั้งหมด</div>
+            </div>
+          </div>
+          <a href="../index.html" class="btn btn-outline" style="white-space: nowrap;">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> เปิดหน้าหลัก
+          </a>
+        </div>
+
+        <!-- ข้อมูลเวอร์ชันระบบ -->
+        <div class="settings-version-row">
+          <span><i class="fa-solid fa-shield-halved" style="color: var(--primary-color, #319795);"></i> ระบบเช็คอินนักศึกษาฝึกงาน</span>
+          <span id="appVersionBadge" class="room-sub-tag">เวอร์ชันล่าสุด</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closeSettingsModalBtn" class="btn btn-secondary">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 11: แก้ไข / ลบ สถานะและเวลาเข้า-ออกงาน -->
+  <!-- ========================================================= -->
+  <div id="editCheckinLogModal" class="modal-overlay" style="z-index: 2200;">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-pen-to-square"></i> แก้ไขสถานะ / เวลาฝึกงานประจำวัน</h3>
+        <button type="button" id="closeEditCheckinLogModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem;">
+          <div><strong>นักศึกษา:</strong> <span id="editLogInternNameText" style="color: var(--primary-color); font-weight: 600;">-</span></div>
+          <div><strong>วันที่:</strong> <span id="editLogDateText">-</span></div>
+        </div>
+
+        <div>
+          <label class="modal-field-label" for="editLogLateStatusSelect">สถานะการฝึกงานในวันนี้ *</label>
+          <select id="editLogLateStatusSelect" class="modal-input">
+            <option value="ONTIME">มาฝึกงาน — ตรงเวลา (ปกติ)</option>
+            <option value="LATE">มาฝึกงาน — มาสาย</option>
+            <option value="LEAVE">ลาฝึกงาน (อนุมัติทันที)</option>
+            <option value="ABSENT">ขาดฝึกงาน</option>
+          </select>
+        </div>
+
+        <div id="editLogTimeFieldsWrap" style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="editLogCheckInTimeInput">เวลาเข้างาน *</label>
+              <input type="time" id="editLogCheckInTimeInput" class="modal-input" />
+            </div>
+            <div>
+              <label class="modal-field-label" for="editLogCheckOutTimeInput">เวลาออกงาน (เว้นว่างได้หากยังไม่เลิกงาน)</label>
+              <input type="time" id="editLogCheckOutTimeInput" class="modal-input" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="editLogCheckInNoteInput">บันทึกเข้างาน (ถ้ามี)</label>
+              <input type="text" id="editLogCheckInNoteInput" class="modal-input" placeholder="บันทึกตอนเข้างาน..." />
+            </div>
+            <div>
+              <label class="modal-field-label" for="editLogCheckOutNoteInput">สรุปงานออก (ถ้ามี)</label>
+              <input type="text" id="editLogCheckOutNoteInput" class="modal-input" placeholder="สรุปงานตอนออก..." />
+            </div>
+          </div>
+        </div>
+
+        <div id="editLogLeaveFieldsWrap" style="display: none; flex-direction: column; gap: 10px;">
+          <div>
+            <label class="modal-field-label" for="editLogLeaveTypeSelect">ประเภทการลา *</label>
+            <select id="editLogLeaveTypeSelect" class="modal-input">
+              <option value="ลาป่วย">ลาป่วย</option>
+              <option value="ลากิจ">ลากิจ</option>
+              <option value="ลาฝึกอบรม/กิจกรรมวิทยาลัย">ลาฝึกอบรม / กิจกรรมวิทยาลัย</option>
+              <option value="อื่นๆ">อื่นๆ</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="modal-field-label" for="editLogReasonNoteInput">
+            หมายเหตุ / เหตุผลที่แก้ไข <span style="font-weight: 400; color: var(--textarea-read);">(จะแสดงกำกับไว้ในรายการ)</span>
+          </label>
+          <textarea id="editLogReasonNoteInput" rows="2" class="modal-input" placeholder="เช่น ปรับสถานะเป็นลาป่วยตามที่แจ้ง / นักศึกษาไม่ได้มาฝึกงานในวันนี้"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <button type="button" id="deleteEditLogBtn" class="btn btn-outline btn-danger-outline" style="display: none;">
+          <i class="fa-solid fa-trash"></i> ลบรายการลงเวลานี้
+        </button>
+        <div style="display: flex; gap: 8px; margin-left: auto;">
+          <button type="button" id="cancelEditCheckinLogModalBtn" class="btn btn-secondary">ยกเลิก</button>
+          <button type="button" id="saveEditLogBtn" class="btn btn-success">
+            <i class="fa-solid fa-floppy-disk"></i> บันทึกการเปลี่ยนแปลง
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 12: เพิ่มเช็คอิน / ลงเวลาย้อนหลัง / บันทึกการลาย้อนหลัง -->
+  <!-- ========================================================= -->
+  <div id="retroCheckinLogModal" class="modal-overlay" style="z-index: 2250;">
+    <div class="modal-card" style="max-width: 540px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-calendar-plus"></i> เพิ่มเช็คอิน / บันทึกการลาย้อนหลัง</h3>
+        <button type="button" id="closeRetroCheckinLogModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label class="modal-field-label" for="retroRecordTypeSelect">ประเภทการบันทึกย้อนหลัง:</label>
+          <select id="retroRecordTypeSelect" class="modal-input">
+            <option value="CHECKIN">ลงเวลาเข้า-ออกงานย้อนหลัง</option>
+            <option value="LEAVE">บันทึกการลาฝึกงานย้อนหลัง (อนุมัติทันที)</option>
+          </select>
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label" for="retroInternSelect">เลือกนักศึกษาฝึกงาน *</label>
+            <select id="retroInternSelect" class="modal-input" data-search-placeholder="ค้นหาชื่อ / รหัส / ห้องนักศึกษา...">
+              <option value="">-- เลือกนักศึกษาฝึกงาน --</option>
+            </select>
+          </div>
+          <div>
+            <label class="modal-field-label" for="retroDateInput">วันที่ต้องการบันทึก *</label>
+            <input type="date" id="retroDateInput" class="modal-input" />
+          </div>
+        </div>
+
+        <div id="retroCheckinFieldsWrap" style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="retroCheckInTimeInput">เวลาเข้างาน *</label>
+              <input type="time" id="retroCheckInTimeInput" class="modal-input" value="08:30" />
+            </div>
+            <div>
+              <label class="modal-field-label" for="retroCheckOutTimeInput">เวลาออกงาน (เว้นว่างได้หากยังไม่เลิกงาน)</label>
+              <input type="time" id="retroCheckOutTimeInput" class="modal-input" value="16:30" />
+            </div>
+          </div>
+
+          <div>
+            <label class="modal-field-label" for="retroLateStatusSelect">สถานะการเข้างาน:</label>
+            <select id="retroLateStatusSelect" class="modal-input">
+              <option value="ONTIME">ตรงเวลา (ปกติ)</option>
+              <option value="LATE">มาสาย</option>
+            </select>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="retroCheckInNoteInput">บันทึกเข้างาน (ถ้ามี)</label>
+              <input type="text" id="retroCheckInNoteInput" class="modal-input" placeholder="งานที่ได้รับมอบหมาย..." />
+            </div>
+            <div>
+              <label class="modal-field-label" for="retroCheckOutNoteInput">สรุปงานออก (ถ้ามี)</label>
+              <input type="text" id="retroCheckOutNoteInput" class="modal-input" placeholder="สรุปงานที่ปฏิบัติ..." />
+            </div>
+          </div>
+        </div>
+
+        <div id="retroLeaveFieldsWrap" style="display: none; flex-direction: column; gap: 10px;">
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="retroLeaveTypeSelect">ประเภทการลา *</label>
+              <select id="retroLeaveTypeSelect" class="modal-input">
+                <option value="ลาป่วย">ลาป่วย</option>
+                <option value="ลากิจ">ลากิจ</option>
+                <option value="ลาฝึกอบรม/กิจกรรมวิทยาลัย">ลาฝึกอบรม / กิจกรรมวิทยาลัย</option>
+                <option value="อื่นๆ">อื่นๆ</option>
+              </select>
+            </div>
+            <div>
+              <label class="modal-field-label" for="retroLeaveEndDateInput">ถึงวันที่ *</label>
+              <input type="date" id="retroLeaveEndDateInput" class="modal-input" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="modal-field-label" for="retroReasonNoteInput">
+            หมายเหตุ / เหตุผล <span style="font-weight: 400; color: var(--textarea-read);">(จะแสดงกำกับไว้ในรายการ)</span>
+          </label>
+          <textarea id="retroReasonNoteInput" rows="2" class="modal-input" placeholder="เช่น ระบบขัดข้อง / ลงเวลาย้อนหลังตามใบเซ็นชื่อ / แจ้งลาล่วงหน้ากับครูที่ปรึกษาแล้ว"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelRetroCheckinLogModalBtn" class="btn btn-secondary">ยกเลิก</button>
+        <button type="button" id="saveRetroLogBtn" class="btn btn-success">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลย้อนหลัง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 13: แบบฟอร์มแจ้งลาฝึกงาน (สำหรับนักศึกษา) -->
+  <!-- ========================================================= -->
+  <div id="requestLeaveModal" class="modal-overlay" style="z-index: 2300;">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-file-medical"></i> แบบฟอร์มแจ้งลาฝึกงาน</h3>
+        <button type="button" id="closeRequestLeaveModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label" for="leaveInternNameInput">ชื่อ-สกุลนักศึกษาฝึกงาน *</label>
+            <input type="text" id="leaveInternNameInput" class="modal-input" placeholder="ระบุชื่อ-นามสกุล" />
+          </div>
+          <div>
+            <label class="modal-field-label" for="leaveTypeSelect">ประเภทการลา *</label>
+            <select id="leaveTypeSelect" class="modal-input">
+              <option value="ลาป่วย">ลาป่วย</option>
+              <option value="ลากิจ">ลากิจ</option>
+              <option value="ลาฝึกอบรม/กิจกรรมวิทยาลัย">ลาฝึกอบรม / กิจกรรมวิทยาลัย</option>
+              <option value="อื่นๆ">อื่นๆ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label class="modal-field-label" for="leaveStartDateInput">ตั้งแต่วันที่ *</label>
+            <input type="date" id="leaveStartDateInput" class="modal-input" />
+          </div>
+          <div>
+            <label class="modal-field-label" for="leaveEndDateInput">ถึงวันที่ *</label>
+            <input type="date" id="leaveEndDateInput" class="modal-input" />
+          </div>
+        </div>
+
+        <div>
+          <label class="modal-field-label" for="leaveReasonInput">เหตุผลการลา *</label>
+          <textarea id="leaveReasonInput" rows="3" class="modal-input" placeholder="ระบุรายละเอียดเหตุผลการลาฝึกงาน..."></textarea>
+        </div>
+
+        <div>
+          <label class="modal-field-label">แนบภาพหลักฐานการลา (เช่น ใบรับรองแพทย์ - ไม่บังคับ):</label>
+          <input type="file" id="leaveAttachmentInput" accept="image/*" style="display: none;" />
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button type="button" id="triggerLeaveAttachmentBtn" class="btn btn-outline">
+              <i class="fa-solid fa-image"></i> เลือกรูปหลักฐาน
+            </button>
+            <button type="button" id="clearLeaveAttachmentBtn" class="btn btn-outline btn-danger-outline" style="display: none;">
+              <i class="fa-solid fa-trash"></i> ลบรูป
+            </button>
+          </div>
+          <div id="leaveAttachmentPreviewBox" style="display: none; margin-top: 8px;">
+            <img id="leaveAttachmentPreviewImg" src="" alt="หลักฐานการลา" style="max-height: 150px; border-radius: 10px; border: 1px solid var(--modal-border);" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelRequestLeaveModalBtn" class="btn btn-secondary">ยกเลิก</button>
+        <button type="button" id="submitLeaveRequestBtn" class="btn btn-primary">
+          <i class="fa-solid fa-paper-plane"></i> ส่งคำขอลาฝึกงาน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 14: จัดการ & อนุมัติคำขอลาฝึกงาน -->
+  <!-- ========================================================= -->
+  <div id="manageLeavesModal" class="modal-overlay" style="z-index: 2350;">
+    <div class="modal-card" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-clipboard-list"></i> รายการแจ้งลาฝึกงาน (อนุมัติ / ตรวจสอบ / ลบ)</h3>
+        <button type="button" id="closeManageLeavesModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" style="gap: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <select id="filterManageLeaveStatusSelect" class="modal-input" style="max-width: 240px;">
+            <option value="PENDING">รออนุมัติเท่านั้น</option>
+            <option value="ALL">แสดงรายการลาทั้งหมด</option>
+            <option value="APPROVED">อนุมัติแล้ว</option>
+            <option value="REJECTED">ไม่อนุมัติ</option>
+          </select>
+          <span style="font-size: 0.8rem; color: var(--textarea-read);">เมื่ออนุมัติแล้ว ระบบจะอัปเดตสถานะในตารางลงเวลาประจำวันให้อัตโนมัติ</span>
+        </div>
+        <div id="manageLeavesListContainer" style="display: flex; flex-direction: column; gap: 10px; max-height: 430px; overflow-y: auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closeManageLeavesModalBtn" class="btn btn-primary">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 15: ตั้งวันหยุดฝึกงานประจำสัปดาห์ (สำหรับนักศึกษา) -->
+  <!-- ========================================================= -->
+  <div id="studentOffDaysModal" class="modal-overlay" style="z-index: 2400;">
+    <div class="modal-card" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-calendar-week"></i> ตั้งวันหยุดฝึกงานประจำสัปดาห์</h3>
+        <button type="button" id="closeStudentOffDaysModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" style="gap: 12px;">
+        <p style="font-size: 0.85rem; color: var(--textarea-read); margin: 0;">
+          เลือกวันหยุดประจำสัปดาห์ตามตารางของสถานประกอบการที่คุณฝึกงาน (เช่น หยุดวันอาทิตย์วันเดียว, หยุดเสาร์-อาทิตย์ หรือหยุดวันจันทร์) เพื่อไม่ให้ระบบนับเป็นขาดฝึกงาน
+        </p>
+
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 8px;">
+          <strong style="font-size: 0.88rem; color: var(--modal-text);">เลือกวันหยุดประจำสัปดาห์ของคุณ:</strong>
+          <div id="studentOffDaysCheckboxes" style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <label class="day-pill-check"><input type="checkbox" value="0" /> วันอาทิตย์</label>
+            <label class="day-pill-check"><input type="checkbox" value="1" /> วันจันทร์</label>
+            <label class="day-pill-check"><input type="checkbox" value="2" /> วันอังคาร</label>
+            <label class="day-pill-check"><input type="checkbox" value="3" /> วันพุธ</label>
+            <label class="day-pill-check"><input type="checkbox" value="4" /> วันพฤหัสบดี</label>
+            <label class="day-pill-check"><input type="checkbox" value="5" /> วันศุกร์</label>
+            <label class="day-pill-check"><input type="checkbox" value="6" /> วันเสาร์</label>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px;">
+            <button type="button" class="btn btn-outline btn-teal btn-sm" data-preset-offdays="0,6">เสาร์ - อาทิตย์</button>
+            <button type="button" class="btn btn-outline btn-teal btn-sm" data-preset-offdays="0">เฉพาะวันอาทิตย์</button>
+            <button type="button" class="btn btn-outline btn-teal btn-sm" data-preset-offdays="1">เฉพาะวันจันทร์</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="modal-field-label" for="studentOffDaysNoteInput">หมายเหตุตารางวันหยุด (ถ้ามี):</label>
+          <input type="text" id="studentOffDaysNoteInput" class="modal-input" placeholder="เช่น สถานประกอบการหยุดทุกวันอาทิตย์และวันนักขัตฤกษ์" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelStudentOffDaysModalBtn" class="btn btn-secondary">ยกเลิก</button>
+        <button type="button" id="saveStudentOffDaysBtn" class="btn btn-success">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกวันหยุดฝึกงาน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 16: จัดการวันหยุดราชการ & ดึงจากปฏิทิน -->
+  <!-- ========================================================= -->
+  <div id="manageHolidaysModal" class="modal-overlay" style="z-index: 2450;">
+    <div class="modal-card" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-calendar-days"></i> จัดการวันหยุดราชการ & ปฏิทินวันหยุด</h3>
+        <button type="button" id="closeManageHolidaysModalX" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" style="gap: 14px;">
+        <div class="modal-sub-box" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-left: 4px solid #f59e0b;">
+          <div style="flex: 1; min-width: 220px;">
+            <strong style="font-size: 0.92rem; color: var(--modal-text);"><i class="fa-solid fa-cloud-arrow-down" style="color: #f59e0b;"></i> ดึงวันหยุดราชการไทยจากปฏิทินอัตโนมัติ</strong>
+            <div style="font-size: 0.8rem; color: var(--textarea-read);">นำเข้าวันหยุดราชการและวันหยุดนักขัตฤกษ์ของประเทศไทยเข้าสู่ระบบในคลิกเดียว</div>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: flex-end;">
+            <select id="importHolidayYearSelect" class="modal-input" style="width: 165px;">
+              <option value="2026">ปี 2569 (2026)</option>
+              <option value="2025">ปี 2568 (2025)</option>
+              <option value="2027">ปี 2570 (2027)</option>
+            </select>
+            <button type="button" id="syncThaiCalendarHolidaysBtn" class="btn btn-warning" style="white-space: nowrap;">
+              <i class="fa-solid fa-rotate"></i> ดึงจากปฏิทิน
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-sub-box" style="display: flex; flex-direction: column; gap: 10px;">
+          <strong style="font-size: 0.88rem; color: var(--primary-color);"><i class="fa-solid fa-plus-circle"></i> เพิ่มวันหยุดราชการ / วันหยุดพิเศษเอง</strong>
+          <div class="form-grid-2">
+            <div>
+              <label class="modal-field-label" for="newHolidayDateInput">วันที่หยุด *</label>
+              <input type="date" id="newHolidayDateInput" class="modal-input" />
+            </div>
+            <div>
+              <label class="modal-field-label" for="newHolidayTypeSelect">ประเภทวันหยุด</label>
+              <select id="newHolidayTypeSelect" class="modal-input">
+                <option value="วันหยุดราชการ">วันหยุดราชการ</option>
+                <option value="วันหยุดนักขัตฤกษ์">วันหยุดนักขัตฤกษ์</option>
+                <option value="วันหยุดพิเศษของสถานศึกษา">วันหยุดพิเศษของสถานศึกษา</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="newHolidayNameInput" class="modal-input" placeholder="ระบุชื่อวันหยุด เช่น วันปิยมหาราช, วันหยุดชดเชย..." style="flex: 1; min-width: 220px;" />
+            <button type="button" id="addCustomHolidayBtn" class="btn btn-success" style="white-space: nowrap;">
+              <i class="fa-solid fa-plus"></i> เพิ่มวันหยุด
+            </button>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <strong style="font-size: 0.9rem; color: var(--modal-text);">รายการวันหยุดในปฏิทินระบบ (<span id="publicHolidaysCountBadge">0</span> วัน)</strong>
+          <input type="text" id="searchPublicHolidaysInput" class="modal-input" placeholder="ค้นหาชื่อวันหยุด หรือปี (เช่น 2026)..." style="max-width: 260px;" />
+        </div>
+        <div id="publicHolidaysListContainer" style="display: flex; flex-direction: column; gap: 6px; max-height: 270px; overflow-y: auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closeManageHolidaysModalBtn" class="btn btn-primary">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ซิงค์สถานะรายการเพิ่มเติมภายในหน้าต่างตั้งค่าระบบ (#settingsModal) -->
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const settingsModal = document.getElementById('settingsModal');
+      const fixedTopControls = document.getElementById('fixedTopControls');
+      const toggleTopControlsBtn = document.getElementById('toggleTopControlsBtn');
+      const settingsToggleTopBarBtn = document.getElementById('settingsToggleTopBarBtn');
+      const settingsTopBarStatusText = document.getElementById('settingsTopBarStatusText');
+      const openCheckinConfigModalBtn = document.getElementById('openCheckinConfigModalBtn');
+      const settingsAdminConfigRow = document.getElementById('settingsAdminConfigRow');
+      const settingsOpenConfigBtn = document.getElementById('settingsOpenConfigBtn');
+      const primaryColorPicker = document.getElementById('primaryColorPicker');
+      const resetThemeBtn = document.getElementById('resetThemeBtn');
+
+      const DEFAULT_PRIMARY = '#319795';
+      const savedPrimary = localStorage.getItem('intern_checkin_primary_color') || DEFAULT_PRIMARY;
+      if (primaryColorPicker) {
+        primaryColorPicker.value = savedPrimary;
+        primaryColorPicker.addEventListener('input', function (e) {
+          const hex = e.target.value;
+          document.documentElement.style.setProperty('--primary-color', hex);
+          localStorage.setItem('intern_checkin_primary_color', hex);
+        });
+      }
+
+      if (resetThemeBtn) {
+        resetThemeBtn.addEventListener('click', function () {
+          document.documentElement.style.setProperty('--primary-color', DEFAULT_PRIMARY);
+          localStorage.removeItem('intern_checkin_primary_color');
+          if (primaryColorPicker) primaryColorPicker.value = DEFAULT_PRIMARY;
+        });
+      }
+
+      function syncSettingsModalState() {
+        if (fixedTopControls && settingsTopBarStatusText) {
+          const isCollapsed = fixedTopControls.classList.contains('collapsed');
+          settingsTopBarStatusText.textContent = isCollapsed
+            ? 'สถานะปัจจุบัน: ซ่อนแถบเมนู'
+            : 'สถานะปัจจุบัน: แสดงแถบเมนู';
+        }
+        if (openCheckinConfigModalBtn && settingsAdminConfigRow) {
+          const canConfig = openCheckinConfigModalBtn.style.display !== 'none';
+          settingsAdminConfigRow.style.display = canConfig ? 'flex' : 'none';
+        }
+        const isDark = document.body.classList.contains('dark-mode') && !document.body.classList.contains('light-mode');
+        const label = document.getElementById('settingsThemeLabel');
+        if (label) {
+          label.textContent = isDark ? 'กำลังใช้งาน: โหมดมืด (Dark Mode)' : 'กำลังใช้งาน: โหมดสว่าง (Light Mode)';
+        }
+      }
+
+      if (settingsToggleTopBarBtn && toggleTopControlsBtn) {
+        settingsToggleTopBarBtn.addEventListener('click', function () {
+          toggleTopControlsBtn.click();
+          setTimeout(syncSettingsModalState, 30);
+        });
+      }
+
+      if (settingsOpenConfigBtn && openCheckinConfigModalBtn) {
+        settingsOpenConfigBtn.addEventListener('click', function () {
+          if (settingsModal) settingsModal.style.display = 'none';
+          openCheckinConfigModalBtn.click();
+        });
+      }
+
+      if (settingsModal) {
+        const observer = new MutationObserver(syncSettingsModalState);
+        observer.observe(settingsModal, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
+      if (openCheckinConfigModalBtn) {
+        const cfgObserver = new MutationObserver(syncSettingsModalState);
+        cfgObserver.observe(openCheckinConfigModalBtn, { attributes: true, attributeFilter: ['style'] });
+      }
+      syncSettingsModalState();
+    });
+  </script>
+
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/intern_checkin.js"></script>
+</body>
+</html>

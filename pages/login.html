@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เข้าสู่ระบบ / สมัครสมาชิกผู้ใช้งาน</title>
+
+  <!-- 📌 Favicon Container (อัปเดตอัตโนมัติจากไฟล์กลาง site-branding.js) -->
+  <link rel="icon" id="dynamicFavicon" href="">
+  <link rel="shortcut icon" href="">
+  <link rel="apple-touch-icon" href="">
+  <link rel="apple-touch-icon" sizes="152x152" href="">
+  <link rel="apple-touch-icon" sizes="180x180" href="">
+  <link rel="apple-touch-icon-precomposed" href="">
+
+  <!-- ⚡ โหลด Favicon จากไฟล์กลางทันที -->
+  <script type="module" src="../js/site-branding.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/login.css">
+  
+  <style>
+    /* สไตล์สำหรับแท็ก/ชิปรายการห้อง */
+    .room-chips-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .room-chip {
+      background: #319795;
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+    .room-chip .remove-room-btn {
+      cursor: pointer;
+      color: #feebc8;
+      font-size: 0.9rem;
+    }
+    .room-chip .remove-room-btn:hover {
+      color: #fff;
+    }
+    .add-room-input-group {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-add-room {
+      background: #3182ce;
+      color: #fff;
+      border: none;
+      padding: 0 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+    .btn-add-room:hover {
+      background: #2b6cb0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-page-container">
+    <!-- ปุ่มย้อนกลับหน้า Portal หลักของโรงเรียนนี้ -->
+    <a href="../index.html" class="back-to-main-btn">
+      <i class="fa-solid fa-arrow-left"></i> ย้อนกลับหน้าหลัก
+    </a>
+
+    <!-- CARD 1: ฟอร์มเข้าสู่ระบบ (LOGIN) -->
+    <div class="login-card-full" id="loginSection">
+      <div class="login-card-header">
+        <div class="login-icon-circle" id="loginIconCircle">
+          <i class="fa-solid fa-user-lock"></i>
+        </div>
+        <h2 id="loginTitleText">เข้าสู่ระบบใช้งาน</h2>
+        <p id="schoolNameDisplay" style="color: #81e6d9; font-weight: 500; margin-bottom: 2px;"></p>
+        <p>กรุณากรอกข้อมูลเพื่อเข้าสู่ระบบจัดการข้อมูลห้องเรียน</p>
+      </div>
+
+      <!-- ข้อความแจ้งเตือนสิทธิ์การอนุมัติ -->
+      <div class="approval-notice" id="loginNotice">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span><strong>หมายเหตุสำคัญ:</strong> บัญชีผู้ตรวจสอบใหม่จะยังไม่มีสิทธิ์แก้ไขข้อมูล จนกว่าจะได้รับการอนุมัติสิทธิ์จากผู้ดูแลระบบ</span>
+      </div>
+
+      <form id="loginForm" onsubmit="return false;">
+        <div class="form-group">
+          <label for="loginEmail"><i class="fa-solid fa-envelope"></i> อีเมลผู้ใช้งาน:</label>
+          <input type="email" id="loginEmail" class="custom-input" placeholder="example@email.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <label for="loginPassword" style="margin-bottom: 0;"><i class="fa-solid fa-key"></i> รหัสผ่าน:</label>
+            <a href="#" id="forgotPasswordLink" style="font-size: 0.82rem; color: #38bdf8; text-decoration: none;">ลืมรหัสผ่าน?</a>
+          </div>
+          <input type="password" id="loginPassword" class="custom-input" placeholder="กรอกรหัสผ่าน" required autocomplete="current-password">
+        </div>
+
+        <div id="loginErrorMsg" class="login-error-badge" style="display: none;">
+          <i class="fa-solid fa-circle-exclamation"></i> <span id="loginErrorText">อีเมล รหัสผ่านไม่ถูกต้อง หรือบัญชีรอการอนุมัติ</span>
+        </div>
+
+        <button class="btn btn-primary login-submit-btn" id="submitLoginBtn">
+          <i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ
+        </button>
+      </form>
+
+      <div class="divider">
+        <span>หรือเข้าสู่ระบบด้วย</span>
+      </div>
+
+      <!-- ปุ่มเข้าสู่ระบบด้วย Google -->
+      <button class="btn-google" id="googleLoginBtn">
+        <svg width="18" height="18" viewBox="0 0 48 48">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.28-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24s.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        เข้าสู่ระบบด้วย Google
+      </button>
+
+      <!-- สลับไปหน้าสมัครสมาชิก -->
+      <div class="switch-mode-box">
+        ยังไม่มีบัญชีผู้ใช้งาน? <a href="#" id="switchToRegisterLink">สมัครสมาชิกใหม่</a>
+      </div>
+    </div>
+
+    <!-- CARD 2: ฟอร์มสมัครสมาชิก (REGISTER) -->
+    <div class="login-card-full" id="registerSection" style="display: none;">
+      <div class="login-card-header">
+        <div class="login-icon-circle register-icon">
+          <i class="fa-solid fa-user-plus"></i>
+        </div>
+        <h2>สมัครสมาชิกผู้ใช้งาน</h2>
+        <p>ลงทะเบียนเพื่อส่งคำขออนุมัติสิทธิ์เข้าใช้งานระบบ</p>
+      </div>
+
+      <div class="approval-notice warning">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span><strong>คำเตือนเรื่องสิทธิ์ใช้งาน:</strong> การสมัครสมาชิกเสร็จสิ้นไม่ได้หมายความว่าจะเข้าใช้งานได้ทันที บัญชีของคุณต้องได้รับการอนุมัติสิทธิ์จากผู้ดูแลระบบก่อนเท่านั้น</span>
+      </div>
+
+      <button class="btn-google" id="googleRegisterBtn">
+        <svg width="18" height="18" viewBox="0 0 48 48">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.28-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24s.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        สมัครสมาชิกด้วย Google
+      </button>
+
+      <div class="divider">
+        <span>หรือสมัครด้วยอีเมล</span>
+      </div>
+
+      <form id="registerForm" onsubmit="return false;">
+        <div class="form-group">
+          <label for="regTitle"><i class="fa-solid fa-user-tag"></i> คำนำหน้านาม:</label>
+          <select id="regTitle" class="custom-input" required style="cursor: pointer;">
+            <option value="" disabled selected>-- เลือกคำนำหน้านาม --</option>
+            <option value="นาย">นาย</option>
+            <option value="นาง">นาง</option>
+            <option value="นางสาว">นางสาว</option>
+            <option value="ดร.">ดร.</option>
+            <option value="ผศ.">ผศ.</option>
+            <option value="รศ.">รศ.</option>
+            <option value="ศ.">ศ.</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="regFullName"><i class="fa-solid fa-id-card"></i> ชื่อ-นามสกุล:</label>
+          <input type="text" id="regFullName" class="custom-input" placeholder="เช่น สมชาย ใจดี" required>
+        </div>
+
+        <!-- 📌 ระบบเพิ่มหมายเลขห้องทีละห้อง + ปุ่มเลือกห้องด่วน -->
+        <div class="form-group">
+          <label for="regRoomInput"><i class="fa-solid fa-door-closed"></i> หมายเลขห้องที่ดูแล (กรอกตัวเลขแล้วกดเพิ่ม):</label>
+          <div class="add-room-input-group">
+            <input type="number" id="regRoomInput" class="custom-input" placeholder="เช่น 421" min="1">
+            <button type="button" class="btn-add-room" id="regAddRoomBtn"><i class="fa-solid fa-plus"></i> เพิ่มห้อง</button>
+          </div>
+          <div id="regRoomChips" class="room-chips-container"></div>
+
+          <!-- 📌 กล่องเลือกห้องด่วนจากที่มีในระบบ -->
+          <div style="margin-top: 8px;">
+            <label style="font-size: 0.8rem; color: #a0aec0; display: block; margin-bottom: 4px;">
+              <i class="fa-solid fa-hand-pointer" style="color: var(--primary-color, #319795);"></i> เลือกห้องที่มีอยู่ในระบบด่วน:
+            </label>
+            <div id="regAvailableChipsContainer" style="display: flex; flex-wrap: wrap; gap: 4px; max-height: 100px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regEmail"><i class="fa-solid fa-envelope"></i> อีเมล:</label>
+          <input type="email" id="regEmail" class="custom-input" placeholder="example@email.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword"><i class="fa-solid fa-lock"></i> รหัสผ่าน:</label>
+          <input type="password" id="regPassword" class="custom-input" placeholder="ตั้งรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)" required autocomplete="new-password">
+        </div>
+
+        <div id="regErrorMsg" class="login-error-badge" style="display: none;">
+          <i class="fa-solid fa-circle-exclamation"></i> <span id="regErrorText">เกิดข้อผิดพลาดในการสมัครสมาชิก</span>
+        </div>
+
+        <button class="btn btn-primary login-submit-btn" id="submitRegisterBtn">
+          <i class="fa-solid fa-paper-plane"></i> ส่งคำขอสมัครสมาชิก
+        </button>
+      </form>
+
+      <div class="switch-mode-box">
+        มีบัญชีผู้ใช้งานอยู่แล้ว? <a href="#" id="switchToLoginLink">เข้าสู่ระบบ</a>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MODAL POPUP (สำหรับผู้ใช้ Google ครั้งแรก หรือผู้ใช้ที่ยังไม่ได้ระบุห้อง) -->
+  <div class="modal-overlay" id="googleSetupModal" style="display: none;">
+    <div class="modal-box">
+      <div class="login-card-header">
+        <div class="login-icon-circle register-icon">
+          <i class="fa-solid fa-user-pen"></i>
+        </div>
+        <h2>ลงทะเบียนเข้าใช้งานครั้งแรก</h2>
+        <p>โปรดเลือกคำนำหน้านามและระบุชื่อ-นามสกุลจริง พร้อมเพิ่มห้องที่ดูแล</p>
+      </div>
+
+      <form id="googleSetupForm" onsubmit="return false;">
+        <div class="form-group">
+          <label for="modalTitle"><i class="fa-solid fa-user-tag"></i> คำนำหน้านาม:</label>
+          <select id="modalTitle" class="custom-input" required style="cursor: pointer;">
+            <option value="" disabled selected>-- เลือกคำนำหน้านาม --</option>
+            <option value="นาย">นาย</option>
+            <option value="นาง">นาง</option>
+            <option value="นางสาว">นางสาว</option>
+            <option value="ดร.">ดร.</option>
+            <option value="ผศ.">ผศ.</option>
+            <option value="รศ.">รศ.</option>
+            <option value="ศ.">ศ.</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="modalFullName"><i class="fa-solid fa-id-card"></i> ชื่อ-นามสกุลจริง:</label>
+          <input type="text" id="modalFullName" class="custom-input" placeholder="เช่น นาวิน พวงเกตุ" required>
+        </div>
+
+        <!-- 📌 ระบบเพิ่มหมายเลขห้องทีละห้อง สำหรับ Google Modal + ปุ่มเลือกห้องด่วน -->
+        <div class="form-group">
+          <label for="modalRoomInput"><i class="fa-solid fa-door-closed"></i> หมายเลขห้องที่ดูแล (กรอกตัวเลขแล้วกดเพิ่ม):</label>
+          <div class="add-room-input-group">
+            <input type="number" id="modalRoomInput" class="custom-input" placeholder="เช่น 421" min="1">
+            <button type="button" class="btn-add-room" id="modalAddRoomBtn"><i class="fa-solid fa-plus"></i> เพิ่มห้อง</button>
+          </div>
+          <div id="modalRoomChips" class="room-chips-container"></div>
+
+          <!-- 📌 กล่องเลือกห้องด่วนจากที่มีในระบบสำหรับ Modal -->
+          <div style="margin-top: 8px;">
+            <label style="font-size: 0.8rem; color: #a0aec0; display: block; margin-bottom: 4px;">
+              <i class="fa-solid fa-hand-pointer" style="color: var(--primary-color, #319795);"></i> เลือกห้องที่มีอยู่ในระบบด่วน:
+            </label>
+            <div id="modalAvailableChipsContainer" style="display: flex; flex-wrap: wrap; gap: 4px; max-height: 100px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;"></div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary login-submit-btn" id="submitModalBtn" style="margin-top: 10px;">
+          <i class="fa-solid fa-paper-plane"></i> ยืนยันข้อมูลลงทะเบียน
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: บังคับเปลี่ยนรหัสผ่านใหม่ (เมื่อแอดมินกดรีเซ็ตรหัสผ่านให้ผู้ใช้) -->
+  <div class="modal-overlay" id="forceResetPasswordModal" style="display: none;">
+    <div class="modal-box" style="border-color: #38bdf8;">
+      <div class="login-card-header">
+        <div class="login-icon-circle" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">
+          <i class="fa-solid fa-key"></i>
+        </div>
+        <h2>ตั้งรหัสผ่านใหม่</h2>
+        <p id="forceResetUserSubtitle" style="margin-bottom: 12px;">ผู้ดูแลระบบได้รีเซ็ตรหัสผ่านของคุณ กรุณาตั้งรหัสผ่านใหม่ด้วยตนเองก่อนเข้าใช้งาน</p>
+      </div>
+
+      <form id="forceResetPasswordForm" onsubmit="return false;">
+        <div class="form-group">
+          <label for="newForcePassword"><i class="fa-solid fa-lock"></i> รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร):</label>
+          <input type="password" id="newForcePassword" class="custom-input" placeholder="กรอกรหัสผ่านใหม่" required autocomplete="new-password">
+        </div>
+
+        <div class="form-group">
+          <label for="confirmForcePassword"><i class="fa-solid fa-shield-check"></i> ยืนยันรหัสผ่านใหม่อีกครั้ง:</label>
+          <input type="password" id="confirmForcePassword" class="custom-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" required autocomplete="new-password">
+        </div>
+
+        <div id="forceResetErrorMsg" class="login-error-badge" style="display: none;">
+          <i class="fa-solid fa-circle-exclamation"></i> <span id="forceResetErrorText">รหัสผ่านไม่ตรงกัน</span>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" class="btn" id="cancelForceResetBtn" style="flex: 1; background: rgba(255,255,255,0.08); color: #cbd5e0;">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary login-submit-btn" id="submitForceResetBtn" style="flex: 2;">
+            <i class="fa-solid fa-floppy-disk"></i> บันทึกรหัสผ่านใหม่
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ลืมรหัสผ่าน (ส่งลิงก์รีเซ็ตเข้าอีเมลด้วยตนเอง) -->
+  <div class="modal-overlay" id="forgotPasswordModal" style="display: none;">
+    <div class="modal-box" style="border-color: #38bdf8;">
+      <div class="login-card-header">
+        <div class="login-icon-circle" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">
+          <i class="fa-solid fa-envelope-open-text"></i>
+        </div>
+        <h2>รีเซ็ตรหัสผ่านทางอีเมล</h2>
+        <p>กรอกอีเมลที่ใช้สมัครสมาชิก ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปให้ทางอีเมล</p>
+      </div>
+
+      <form id="forgotPasswordForm" onsubmit="return false;">
+        <div class="form-group">
+          <label for="forgotEmailInput"><i class="fa-solid fa-envelope"></i> อีเมลของคุณ:</label>
+          <input type="email" id="forgotEmailInput" class="custom-input" placeholder="example@email.com" required autocomplete="email">
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" class="btn" id="cancelForgotPwdBtn" style="flex: 1; background: rgba(255,255,255,0.08); color: #cbd5e0;">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary login-submit-btn" id="submitForgotPwdBtn" style="flex: 2;">
+            <i class="fa-solid fa-paper-plane"></i> ส่งลิงก์เปลี่ยนรหัสผ่าน
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- แสดงชื่อโรงเรียนอัตโนมัติจากไฟล์กลาง -->
+  <script type="module">
+    import { SCHOOL_INFO } from "../js/firebase-config.js";
+    const schoolName = SCHOOL_INFO?.name || localStorage.getItem('active_school_name');
+    if (schoolName) {
+      document.title = `เข้าสู่ระบบ / สมัครสมาชิก | ${schoolName}`;
+      const schoolEl = document.getElementById('schoolNameDisplay');
+      if (schoolEl && !schoolEl.textContent.trim()) {
+        schoolEl.textContent = schoolName;
+      }
+    }
+  </script>
+
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/login.js"></script>
+</body>
+</html>

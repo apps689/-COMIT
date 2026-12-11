@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>จัดการข่าวประชาสัมพันธ์</title>
+
+  <!-- Favicon Container -->
+  <link rel="icon" id="dynamicFavicon" href="" />
+  <link rel="shortcut icon" href="" />
+  <link rel="apple-touch-icon" href="" />
+  <link rel="apple-touch-icon" sizes="152x152" href="" />
+  <link rel="apple-touch-icon" sizes="180x180" href="" />
+  <link rel="apple-touch-icon-precomposed" href="" />
+
+  <!-- โหลดโลโก้และ Favicon จากไฟล์กลางทันที -->
+  <script type="module" src="../js/site-branding.js"></script>
+  <script type="module" src="../js/permission-guard.js"></script>
+
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <!-- CSS Files -->
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/news-manage.css" />
+
+  <style>
+    body {
+      padding-bottom: 84px;
+    }
+
+    #themeToggleBtn,
+    #settingsBtn {
+      pointer-events: auto !important;
+      cursor: pointer !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Overlay -->
+  <div id="globalLoader" class="loading-overlay">
+    <div class="spinner-box">
+      <i class="fa-solid fa-circle-notch fa-spin"></i>
+      <p>กำลังดำเนินการ...</p>
+    </div>
+  </div>
+
+  <!-- App Header (คลิกที่โลโก้เพื่อกลับหน้าหลัก Portal) -->
+  <header class="top-navbar app-header">
+    <div class="nav-container header-content">
+      <div class="nav-brand header-brand" style="display: flex; align-items: center; gap: 12px;">
+        <a href="../index.html" style="display: flex; align-items: center; text-decoration: none;" title="กลับหน้าหลัก Portal">
+          <div class="logo-frame app-logo-wrapper">
+            <img 
+              id="headerBrandLogo"
+              alt="โลโก้ระบบ" 
+              class="app-logo" 
+              style="display: none;"
+              onload="if(this.getAttribute('src')){ this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none'; }"
+              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+            />
+            <i class="fa-solid fa-bullhorn fallback-icon"></i>
+          </div>
+        </a>
+
+        <div class="nav-title-group">
+          <h1 class="header-title">
+            <span>จัดการข่าวประชาสัมพันธ์</span>
+          </h1>
+          <div class="nav-subtitle-row">
+            <span class="nav-subtitle-dot"></span>
+            <small id="schoolNameDisplay" class="school-subtitle"></small>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-actions header-actions">
+        <div id="userStatusBadge" class="user-status-btn inspector-mode">
+          <i class="fa-solid fa-user-check"></i>
+          <span id="currentUserBadge">ผู้ใช้งานระบบ</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="container">
+    <!-- กล่องแจ้งเตือนสิทธิ์ (แสดงเฉพาะกรณีไม่มีสิทธิ์) -->
+    <div id="permissionWarningCard" class="news-card hidden">
+      <div class="card-content-body warning-body">
+        <i class="fa-solid fa-lock"></i>
+        <h3>ไม่มีสิทธิ์เข้าถึงส่วนจัดการข่าวประชาสัมพันธ์</h3>
+        <p>กรุณาติดต่อผู้ดูแลระบบเพื่อเปิดสิทธิ์ "จัดการข่าวประชาสัมพันธ์" ให้กับบัญชีของคุณ</p>
+        <a href="../index.html" class="btn-home-nav" style="margin-top: 8px;">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>กลับไปหน้าหลัก</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- ส่วนเนื้อหาหลักสำหรับผู้มีสิทธิ์ -->
+    <div id="newsWorkspace" class="workspace-stack">
+      <!-- การ์ดฟอร์มเพิ่ม / แก้ไขข่าว -->
+      <section class="news-card">
+        <div class="card-header-bar">
+          <span class="room-title-text">
+            <i class="fa-solid fa-pen-to-square"></i> โพสต์ / แก้ไขประกาศข่าว
+          </span>
+          <span id="formModeBadge" class="mode-pill">เพิ่มข่าวใหม่</span>
+        </div>
+
+        <div class="card-content-body">
+          <input type="hidden" id="newsIdInput" />
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="newsTargetSelect">กลุ่มเป้าหมายการแสดงผล</label>
+              <select id="newsTargetSelect" class="custom-input">
+                <option value="external">🌐 บุคคลภายนอก (หน้าแรกทั่วไป)</option>
+                <option value="internal">🔒 บุคลากรภายใน (เฉพาะผู้ล็อกอิน)</option>
+                <option value="all">📢 แสดงทั้งหมด (ทั้งภายนอกและภายใน)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="newsBadgeSelect">ป้ายหมวดหมู่ข่าว</label>
+              <select id="newsBadgeSelect" class="custom-input">
+                <option value="📢 ประกาศสำคัญ">📢 ประกาศสำคัญ</option>
+                <option value="🔧 แจ้งซ่อม / ปรับปรุง">🔧 แจ้งซ่อม / ปรับปรุง</option>
+                <option value="📅 ตารางเรียน / กิจกรรม">📅 ตารางเรียน / กิจกรรม</option>
+                <option value="custom">✏️ กำหนดป้ายหมวดหมู่เอง...</option>
+              </select>
+              <input type="text" id="newsBadgeCustom" class="custom-input custom-badge-input hidden" placeholder="พิมพ์ชื่อป้ายหมวดหมู่เอง..." />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="newsTitleInput">หัวข้อประกาศข่าว *</label>
+            <input type="text" id="newsTitleInput" class="custom-input" placeholder="กรอกหัวข้อข่าวประชาสัมพันธ์" />
+          </div>
+
+          <div class="form-group">
+            <label for="newsDescInput">รายละเอียดข่าวสาร *</label>
+            <textarea id="newsDescInput" class="extra-report-textarea news-textarea" placeholder="กรอกรายละเอียดของประกาศข่าว..."></textarea>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label>อัปโหลดรูปภาพประกอบ (ไม่เกิน 2MB)</label>
+              <label for="newsFileInput" class="image-drop-box news-drop-box">
+                <div class="photo-placeholder-icon">
+                  <i class="fa-solid fa-image"></i>
+                </div>
+                <span id="fileNameLabel" class="drop-hint-text">คลิกเพื่อเลือกรูปภาพจากเครื่อง</span>
+              </label>
+              <input type="file" id="newsFileInput" class="hidden" accept="image/*" />
+            </div>
+
+            <div class="form-group">
+              <label for="newsImgUrlInput">หรือวางลิงก์รูปภาพ (URL)</label>
+              <input type="url" id="newsImgUrlInput" class="custom-input" placeholder="https://example.com/image.jpg" />
+            </div>
+          </div>
+
+          <input type="hidden" id="newsImageUrl" />
+
+          <div id="imagePreviewBox" class="image-preview-wrapper news-preview-box hidden">
+            <img id="newsImgPreview" class="uploaded-preview-img" src="" alt="ตัวอย่างรูปภาพ" />
+            <div class="img-action-overlay">
+              <button type="button" id="removeImgBtn" class="img-btn btn-danger-icon" title="ลบรูปภาพ">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="saveNewsBtn" class="btn-complete-all">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span id="saveNewsBtnText">เผยแพร่ประกาศข่าว</span>
+            </button>
+            <button type="button" id="resetNewsFormBtn" class="btn btn-reset hidden">
+              <i class="fa-solid fa-rotate-left"></i> ยกเลิกการแก้ไข
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- การ์ดรายการประกาศข่าวทั้งหมด -->
+      <section class="news-card">
+        <div class="card-header-bar">
+          <span class="room-title-text">
+            <i class="fa-solid fa-list-ul"></i> รายการประกาศข่าวในระบบ
+          </span>
+          <select id="filterNewsTarget" class="header-filter-select">
+            <option value="all">แสดงทุกหมวดหมู่</option>
+            <option value="external">เฉพาะภายนอก</option>
+            <option value="internal">เฉพาะภายใน</option>
+          </select>
+        </div>
+
+        <div class="card-content-body">
+          <!-- แถบสวิตช์เปิด-ปิดการลบข่าวเก่าอัตโนมัติ -->
+          <div id="autoCleanNewsToggleBox" class="setting-item autoclean-row">
+            <div class="autoclean-info">
+              <div class="autoclean-title">
+                <i class="fa-solid fa-broom"></i>
+                <span>ลบข่าวเก่าอัตโนมัติ (เก็บไว้สูงสุด 15 รายการ)</span>
+                <span id="autoCleanSaveStatus" class="autoclean-status">✓ บันทึกแล้ว</span>
+              </div>
+              <small id="autoCleanDescText" class="autoclean-desc"></small>
+            </div>
+
+            <label class="switch-label">
+              <input type="checkbox" id="autoCleanNewsCheckbox" class="hidden" />
+              <span id="autoCleanSwitchTrack" class="switch-track">
+                <span class="switch-thumb"></span>
+              </span>
+              <span id="autoCleanStateBadge" class="switch-state-badge"></span>
+            </label>
+          </div>
+
+          <div id="adminNewsList" class="news-list-wrapper">
+            <p class="empty-text">กำลังโหลดรายการข่าว...</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Bottom Navigation Bar (ปุ่มสลับธีม + ตั้งค่าระบบ) -->
+  <nav class="bottom-nav">
+    <button type="button" class="nav-action-btn" id="themeToggleBtn" title="สลับธีม สว่าง/มืด">
+      <i class="fa-solid fa-sun"></i>
+    </button>
+
+    <button type="button" class="nav-action-btn" id="settingsBtn" title="ตั้งค่าระบบและธีม">
+      <i class="fa-solid fa-gear"></i>
+    </button>
+  </nav>
+
+  <!-- Full Screen Image Viewer Modal -->
+  <div id="imageViewerModal" class="image-viewer-overlay">
+    <div class="image-viewer-toolbar">
+      <button type="button" id="closeViewerBtn" class="viewer-btn close-viewer-btn" title="ปิดภาพขยาย">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="image-viewer-content">
+      <img id="fullViewerImg" src="" alt="ภาพข่าวขนาดเต็ม" />
+    </div>
+  </div>
+
+  <!-- ซิงก์โลโก้ ชื่อโรงเรียน และตัวดักโหมดดูอย่างเดียว -->
+  <script type="module">
+    import { SCHOOL_INFO } from "../js/firebase-config.js";
+
+    const schoolName = SCHOOL_INFO?.name || localStorage.getItem('active_school_name');
+    const display = document.getElementById('schoolNameDisplay');
+    if (schoolName) {
+      document.title = `จัดการข่าวประชาสัมพันธ์ | ${schoolName}`;
+      if (display) display.textContent = schoolName;
+    }
+
+    const logoImg = document.getElementById('headerBrandLogo');
+    const faviconEl = document.getElementById('dynamicFavicon');
+
+    function resolveSubpageAssetUrl(rawUrl) {
+      if (!rawUrl) return '';
+      const trimmed = rawUrl.trim();
+      if (!trimmed || trimmed === window.location.href) return '';
+      if (/^(https?:|data:|blob:|\/|\.\.\/)/i.test(trimmed)) return trimmed;
+      return `../${trimmed.replace(/^\.\//, '')}`;
+    }
+
+    function applyHeaderLogoUrl(rawUrl) {
+      if (!logoImg || !rawUrl) return;
+      const finalUrl = resolveSubpageAssetUrl(rawUrl);
+      if (!finalUrl) return;
+      if (logoImg.getAttribute('src') !== finalUrl) {
+        logoImg.src = finalUrl;
+      }
+    }
+
+    const initialCandidate =
+      SCHOOL_INFO?.logo ||
+      SCHOOL_INFO?.logoUrl ||
+      localStorage.getItem('site_logo') ||
+      localStorage.getItem('app_logo') ||
+      localStorage.getItem('school_logo') ||
+      localStorage.getItem('active_school_logo') ||
+      faviconEl?.getAttribute('href') ||
+      '';
+
+    if (initialCandidate) applyHeaderLogoUrl(initialCandidate);
+
+    if (faviconEl) {
+      const observer = new MutationObserver(() => {
+        const hrefVal = faviconEl.getAttribute('href');
+        if (hrefVal && (!logoImg.getAttribute('src') || logoImg.style.display === 'none')) {
+          applyHeaderLogoUrl(hrefVal);
+        }
+      });
+      observer.observe(faviconEl, { attributes: true, attributeFilter: ['href'] });
+    }
+
+    // ป้องกันการเปิดหน้าต่างตั้งค่าโปรไฟล์ของผู้อื่นเมื่ออยู่ในโหมดดูอย่างเดียว
+    document.getElementById('settingsBtn')?.addEventListener('click', (e) => {
+      if (localStorage.getItem('isImpersonating') === 'true' && localStorage.getItem('impersonatedUserId')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const targetName = localStorage.getItem('inspectorName') || 'ผู้ใช้งาน';
+        if (typeof window.showCustomPopup === 'function') {
+          window.showCustomPopup({
+            title: 'โหมดดูอย่างเดียว (Impersonation)',
+            message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้เพื่อความเป็นส่วนตัว`,
+            type: 'warning',
+            confirmText: 'รับทราบ'
+          });
+        } else {
+          alert(`🔒 โหมดดูอย่างเดียว (กำลังทดสอบสิทธิ์ในฐานะ: ${targetName})\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้เพื่อความเป็นส่วนตัว`);
+        }
+      }
+    }, true);
+  </script>
+
+  <!-- โหลดไฟล์ระบบกลางและ js/settings_modal.js -->
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/settings_modal.js"></script>
+  <script type="module" src="../js/news-manage.js"></script>
+</body>
+</html>

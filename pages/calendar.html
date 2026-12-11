@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ปฏิทินปฏิบัติงานและตารางกิจกรรม</title>
+
+  <!-- Favicon Container -->
+  <link rel="icon" id="dynamicFavicon" href="">
+  <link rel="shortcut icon" href="">
+  <link rel="apple-touch-icon" href="">
+  <link rel="apple-touch-icon" sizes="152x152" href="">
+  <link rel="apple-touch-icon" sizes="180x180" href="">
+  <link rel="apple-touch-icon-precomposed" href="">
+
+  <!-- โหลดโลโก้และ Favicon จากไฟล์กลางทันที -->
+  <script type="module" src="../js/site-branding.js"></script>
+
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-card: #1e293b;
+      --bg-card-hover: #263349;
+      --bg-input: #0f172a;
+      --border-color: rgba(148, 163, 184, 0.2);
+      --text-heading: #f8fafc;
+      --text-body: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent-primary: #3b82f6;
+      --accent-hover: #2563eb;
+      --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+    }
+
+    body.light-theme {
+      --bg-primary: #f1f5f9;
+      --bg-secondary: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f8fafc;
+      --bg-input: #f8fafc;
+      --border-color: rgba(15, 23, 42, 0.12);
+      --text-heading: #0f172a;
+      --text-body: #1e293b;
+      --text-muted: #64748b;
+      --shadow-card: 0 8px 20px -4px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Kanit', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-body);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    /* Global Loader */
+    #globalLoader {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 9999;
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
+
+    .loader-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Top Navbar */
+    .top-navbar {
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .navbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* ปุ่มโลโก้กลับหน้า Portal */
+    .portal-logo-link {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      border-radius: 12px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .portal-logo-link:hover {
+      transform: translateY(-1px) scale(1.03);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+    }
+
+    .portal-logo-link:hover .logo-frame.app-logo-wrapper {
+      border-color: #38bdf8;
+    }
+
+    .logo-frame.app-logo-wrapper {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #2563eb;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+      transition: border-color 0.2s ease;
+    }
+
+    .logo-frame.app-logo-wrapper .app-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 0;
+      padding: 0;
+      transform: scale(1.65);
+      display: block;
+    }
+
+    .logo-frame.app-logo-wrapper .fallback-icon {
+      font-size: 1.3rem;
+      color: #2563eb;
+    }
+
+    .brand-text h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text-heading);
+      line-height: 1.25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-text h1 .title-icon {
+      color: #38bdf8;
+    }
+
+    .nav-subtitle-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .nav-subtitle-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .brand-text span#schoolNameDisplay {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.86rem;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: all 0.18s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent-primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-outline {
+      background: transparent;
+      border-color: var(--border-color);
+      color: var(--text-body);
+    }
+
+    .btn-outline:hover {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-heading);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #f87171;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+    }
+
+    .user-pill-btn {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #38bdf8;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-family: 'Kanit', sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: all 0.18s ease;
+    }
+
+    .user-pill-btn.logged-in {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #f87171;
+    }
+
+    /* Main Container */
+    .main-container {
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Filter Card */
+    .filter-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .filter-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .filter-title {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-heading);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .chip-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background: rgba(148, 163, 184, 0.06);
+      font-size: 0.82rem;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .chip-item:hover {
+      background: rgba(148, 163, 184, 0.14);
+    }
+
+    .chip-item input[type="checkbox"] {
+      accent-color: var(--accent-primary);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* ชุดสีตามหน้าแดชบอร์ดเช็กชื่อฝึกงาน */
+    .dot.inspection { background: #3b82f6; }
+    .dot.trip { background: #38bdf8; }
+    .dot.task { background: #eab308; }
+    .dot.intern { background: #22c55e; }
+    .dot.intern_late { background: #f97316; }
+    .dot.intern_leave { background: #a855f7; }
+    .dot.holiday { background: #14b8a6; }
+    .dot.intern_absent { background: #ef4444; }
+    .dot.intern_pending { background: #94a3b8; }
+    .dot.personal { background: #6366f1; }
+
+    /* Calendar + Sidebar Layout */
+    .calendar-workspace {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .calendar-workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .calendar-card,
+    .events-panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .calendar-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .month-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .month-nav-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: transparent;
+      color: var(--text-heading);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .month-nav-btn:hover {
+      background: rgba(148, 163, 184, 0.14);
+    }
+
+    #calendarMonthYear {
+      font-size: 1.18rem;
+      font-weight: 600;
+      color: var(--text-heading);
+      min-width: 170px;
+      text-align: center;
+    }
+
+    /* Weekday Headers & Grid */
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .cal-weekday {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 6px 0;
+    }
+
+    .cal-weekday.sun { color: #f87171; }
+    .cal-weekday.sat { color: #60a5fa; }
+
+    .cal-days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .cal-day {
+      aspect-ratio: 1 / 0.92;
+      min-height: 62px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: rgba(148, 163, 184, 0.04);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .cal-day:hover:not(.empty) {
+      background: var(--bg-card-hover);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .cal-day.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+    }
+
+    .cal-day.today {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .cal-day.today .day-num {
+      color: #38bdf8;
+      font-weight: 700;
+    }
+
+    .cal-day.selected {
+      border: 2px solid #3b82f6;
+      background: rgba(59, 130, 246, 0.18);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+
+    .cal-day.has-holiday .day-num {
+      color: #2dd4bf;
+    }
+
+    .day-num {
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--text-heading);
+    }
+
+    .event-dots {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      max-width: 100%;
+    }
+
+    .event-dots .dot {
+      width: 7px;
+      height: 7px;
+    }
+
+    /* Events Panel */
+    .events-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    #selectedDateTitle {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-heading);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-badge {
+      background: rgba(59, 130, 246, 0.16);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .events-list-scroll {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 540px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .event-item-card {
+      background: rgba(148, 163, 184, 0.05);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px 14px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .event-item-card:hover {
+      border-color: rgba(148, 163, 184, 0.4);
+    }
+
+    .event-item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .event-type-tag {
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.16);
+      color: #818cf8;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+
+    .event-type-tag.type-inspection {
+      background: rgba(59, 130, 246, 0.16);
+      color: #60a5fa;
+      border-color: rgba(59, 130, 246, 0.35);
+    }
+
+    .event-type-tag.type-trip {
+      background: rgba(56, 189, 248, 0.16);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .event-time {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 2000;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 460px;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+      animation: modalFadeIn 0.18s ease;
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .modal-header h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-heading);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.15rem;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-body);
+      margin-bottom: 5px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-input);
+      color: var(--text-heading);
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.9rem;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .main-container { padding: 12px; }
+      .cal-day { min-height: 50px; padding: 5px 3px; }
+      .day-num { font-size: 0.84rem; }
+      .form-row-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Overlay -->
+  <div id="globalLoader">
+    <div class="loader-spinner"></div>
+    <span>กำลังซิงค์ข้อมูลปฏิทินของคุณ...</span>
+  </div>
+
+  <!-- Top Navbar -->
+  <header class="top-navbar no-print" id="appTopHeader">
+    <div class="navbar-inner">
+      <div class="brand-area">
+        <a href="../index.html" class="portal-logo-link" title="กลับหน้าหลัก Portal">
+          <div class="logo-frame app-logo-wrapper">
+            <img
+              id="headerBrandLogo"
+              alt="โลโก้ระบบ"
+              class="app-logo"
+              style="display: none;"
+              onload="if(this.getAttribute('src')){ this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none'; }"
+              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+            >
+            <i class="fa-solid fa-graduation-cap fallback-icon"></i>
+          </div>
+        </a>
+
+        <div class="brand-text">
+          <h1>
+            <i class="fa-regular fa-calendar-days title-icon"></i>
+            <span>ปฏิทินปฏิบัติงานส่วนตัว</span>
+          </h1>
+          <div class="nav-subtitle-row">
+            <span class="nav-subtitle-dot"></span>
+            <span id="schoolNameDisplay">ระบบบริหารจัดการสถานศึกษา</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button type="button" id="openAddEventModalBtn" class="btn btn-primary">
+          <i class="fa-solid fa-plus"></i> เพิ่มงานส่วนตัว
+        </button>
+        <a href="../index.html" id="loginTriggerBtn" class="user-pill-btn">
+          <i class="fa-solid fa-user-check"></i>
+          <span id="userRoleText">เข้าสู่ระบบ</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="main-container">
+
+    <!-- Filter Chips -->
+    <section class="filter-card no-print">
+      <div class="filter-header">
+        <div class="filter-title">
+          <i class="fa-solid fa-filter" style="color: #38bdf8;"></i>
+          <span>ตัวกรองรายการที่เกี่ยวข้องกับคุณ</span>
+        </div>
+      </div>
+
+      <div class="filter-chip-group">
+        <label class="chip-item">
+          <input type="checkbox" id="filterInspection" checked />
+          <span class="dot inspection"></span>
+          <span>ตรวจห้องเรียน / ตารางสอน</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterTrip" checked />
+          <span class="dot trip"></span>
+          <span>ทัศนศึกษา</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterTasks" checked />
+          <span class="dot task"></span>
+          <span>งานที่ได้รับมอบหมาย</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterIntern" checked />
+          <span class="dot intern"></span>
+          <span>เช็กชื่อฝึกงาน (ปกติ)</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterInternLate" checked />
+          <span class="dot intern_late"></span>
+          <span>มาสายฝึกงาน</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterInternLeave" checked />
+          <span class="dot intern_leave"></span>
+          <span>ลาฝึกงาน</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterHoliday" checked />
+          <span class="dot holiday"></span>
+          <span>วันหยุดราชการ / วันหยุดงาน</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterInternAbsent" checked />
+          <span class="dot intern_absent"></span>
+          <span>ขาดฝึกงาน</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterInternPending" checked />
+          <span class="dot intern_pending"></span>
+          <span>ยังไม่เช็กชื่อ (ยังไม่ถึงเวลาขาด)</span>
+        </label>
+
+        <label class="chip-item">
+          <input type="checkbox" id="filterPersonal" checked />
+          <span class="dot personal"></span>
+          <span>งานส่วนตัว</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Calendar + Daily Events -->
+    <section class="calendar-workspace">
+      <!-- Calendar Grid -->
+      <div class="calendar-card">
+        <div class="calendar-toolbar">
+          <div class="month-nav-group">
+            <button type="button" id="prevMonthBtn" class="month-nav-btn" title="เดือนก่อนหน้า">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <h2 id="calendarMonthYear">กำลังโหลด...</h2>
+            <button type="button" id="nextMonthBtn" class="month-nav-btn" title="เดือนถัดไป">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+
+          <button type="button" id="todayBtn" class="btn btn-outline">
+            <i class="fa-solid fa-calendar-day"></i> วันนี้
+          </button>
+        </div>
+
+        <div class="cal-weekdays">
+          <div class="cal-weekday sun">อา.</div>
+          <div class="cal-weekday">จ.</div>
+          <div class="cal-weekday">อ.</div>
+          <div class="cal-weekday">พ.</div>
+          <div class="cal-weekday">พฤ.</div>
+          <div class="cal-weekday">ศ.</div>
+          <div class="cal-weekday sat">ส.</div>
+        </div>
+
+        <div id="calendarDaysContainer" class="cal-days-grid"></div>
+      </div>
+
+      <!-- Selected Day Events -->
+      <aside class="events-panel-card">
+        <div class="events-panel-header">
+          <h3 id="selectedDateTitle">
+            <i class="fa-regular fa-calendar-check"></i> งานวันที่เลือก
+          </h3>
+          <span id="eventCountBadge" class="count-badge">0 รายการ</span>
+        </div>
+
+        <div id="selectedDateEventsList" class="events-list-scroll"></div>
+      </aside>
+    </section>
+  </main>
+
+  <!-- Add Personal Event Modal -->
+  <div id="eventModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-calendar-plus" style="color: #38bdf8;"></i> เพิ่มรายการงานส่วนตัว</h3>
+        <button type="button" id="closeEventModal" class="modal-close-btn" title="ปิด">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="eventForm" onsubmit="return false;">
+        <div class="form-group">
+          <label for="eventTitleInput">หัวข้องาน / กิจกรรม *</label>
+          <input type="text" id="eventTitleInput" class="form-control" placeholder="เช่น ประชุมแผนก, ส่งเอกสาร..." required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="eventDateInput">วันที่ *</label>
+            <input type="date" id="eventDateInput" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label for="eventTimeInput">เวลา *</label>
+            <input type="time" id="eventTimeInput" class="form-control" value="09:00" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="eventDescInput">รายละเอียดเพิ่มเติม</label>
+          <textarea id="eventDescInput" class="form-control" rows="3" placeholder="ระบุสถานที่หรือหมายเหตุ (ถ้ามี)"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="closeEventModalBtn" class="btn btn-outline">ยกเลิก</button>
+          <button type="button" id="saveEventBtn" class="btn btn-primary">
+            <i class="fa-solid fa-floppy-disk"></i> บันทึกงาน
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Alert / Confirm Dialog Modal -->
+  <div id="calDialogModal" class="modal-backdrop" style="z-index: 3000;">
+    <div class="modal-dialog" style="max-width: 400px; text-align: center;">
+      <div id="calDialogIcon" style="font-size: 2.2rem; margin-bottom: 10px; color: #38bdf8;">
+        <i class="fa-solid fa-circle-info"></i>
+      </div>
+      <h3 id="calDialogTitle" style="font-size: 1.08rem; font-weight: 600; color: var(--text-heading); margin-bottom: 8px;">แจ้งเตือน</h3>
+      <p id="calDialogMessage" style="font-size: 0.9rem; color: var(--text-muted); white-space: pre-line; margin-bottom: 18px;"></p>
+      <div style="display: flex; justify-content: center; gap: 10px;">
+        <button type="button" id="calDialogCancelBtn" class="btn btn-outline" style="display: none;">ยกเลิก</button>
+        <button type="button" id="calDialogConfirmBtn" class="btn btn-primary">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.showCalendarDialog = function (options = {}) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('calDialogModal');
+        const iconEl = document.getElementById('calDialogIcon');
+        const titleEl = document.getElementById('calDialogTitle');
+        const msgEl = document.getElementById('calDialogMessage');
+        const cancelBtn = document.getElementById('calDialogCancelBtn');
+        const confirmBtn = document.getElementById('calDialogConfirmBtn');
+
+        if (!modal || !titleEl || !msgEl || !confirmBtn) {
+          if (options.isConfirm) resolve(window.confirm(`${options.title || ''}\n${options.message || ''}`));
+          else { window.alert(`${options.title || ''}\n${options.message || ''}`); resolve(true); }
+          return;
+        }
+
+        const iconMap = {
+          success: { html: '<i class="fa-solid fa-circle-check"></i>', color: '#22c55e' },
+          warning: { html: '<i class="fa-solid fa-triangle-exclamation"></i>', color: '#f97316' },
+          danger: { html: '<i class="fa-solid fa-trash-can"></i>', color: '#ef4444' },
+          lock: { html: '<i class="fa-solid fa-lock"></i>', color: '#a855f7' },
+          info: { html: '<i class="fa-solid fa-circle-info"></i>', color: '#38bdf8' }
+        };
+
+        const picked = iconMap[options.type] || iconMap.info;
+        iconEl.innerHTML = picked.html;
+        iconEl.style.color = picked.color;
+        titleEl.textContent = options.title || 'แจ้งเตือน';
+        msgEl.textContent = options.message || '';
+
+        confirmBtn.textContent = options.confirmText || 'ตกลง';
+        confirmBtn.className = options.type === 'danger' ? 'btn btn-danger' : 'btn btn-primary';
+
+        if (options.isConfirm) {
+          cancelBtn.style.display = 'inline-flex';
+          cancelBtn.textContent = options.cancelText || 'ยกเลิก';
+        } else {
+          cancelBtn.style.display = 'none';
+        }
+
+        const cleanup = (result) => {
+          modal.classList.remove('active');
+          modal.style.display = 'none';
+          confirmBtn.onclick = null;
+          cancelBtn.onclick = null;
+          resolve(result);
+        };
+
+        confirmBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+
+        modal.style.display = 'flex';
+        modal.classList.add('active');
+      });
+    };
+  </script>
+
+  <!-- แสดงชื่อโรงเรียนและซิงก์โลโก้ปุ่มกลับหน้า Portal -->
+  <script type="module">
+    import { SCHOOL_INFO } from "../js/firebase-config.js";
+
+    const schoolName = SCHOOL_INFO?.name || localStorage.getItem('active_school_name');
+    const badge = document.getElementById('schoolNameDisplay');
+    if (schoolName) {
+      document.title = `ปฏิทินปฏิบัติงานส่วนตัว | ${schoolName}`;
+      if (badge) badge.textContent = schoolName;
+    }
+
+    const logoImg = document.getElementById('headerBrandLogo');
+    const faviconEl = document.getElementById('dynamicFavicon');
+
+    function resolveSubpageAssetUrl(rawUrl) {
+      if (!rawUrl) return '';
+      const trimmed = rawUrl.trim();
+      if (!trimmed || trimmed === window.location.href) return '';
+      if (/^(https?:|data:|blob:|\/|\.\.\/)/i.test(trimmed)) return trimmed;
+      return `../${trimmed.replace(/^\.\//, '')}`;
+    }
+
+    function applyHeaderLogoUrl(rawUrl) {
+      if (!logoImg || !rawUrl) return;
+      const finalUrl = resolveSubpageAssetUrl(rawUrl);
+      if (!finalUrl) return;
+      if (logoImg.getAttribute('src') !== finalUrl) {
+        logoImg.src = finalUrl;
+      }
+    }
+
+    const initialCandidate =
+      SCHOOL_INFO?.logo ||
+      SCHOOL_INFO?.logoUrl ||
+      localStorage.getItem('site_logo') ||
+      localStorage.getItem('app_logo') ||
+      localStorage.getItem('school_logo') ||
+      localStorage.getItem('active_school_logo') ||
+      faviconEl?.getAttribute('href') ||
+      '';
+
+    if (initialCandidate) applyHeaderLogoUrl(initialCandidate);
+
+    if (faviconEl) {
+      const observer = new MutationObserver(() => {
+        const hrefVal = faviconEl.getAttribute('href');
+        if (hrefVal && (!logoImg.getAttribute('src') || logoImg.style.display === 'none')) {
+          applyHeaderLogoUrl(hrefVal);
+        }
+      });
+      observer.observe(faviconEl, { attributes: true, attributeFilter: ['href'] });
+    }
+  </script>
+
+  <!-- JS Module -->
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/settings_modal.js"></script>
+  <script type="module" src="../js/calendar.js?v=14"></script>
+</body>
+</html>

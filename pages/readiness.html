@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>แบบตรวจสอบความพร้อมของห้องเรียน (A4)</title>
+
+  <!-- Favicon Container -->
+  <link rel="icon" id="dynamicFavicon" href="../assets/images/Gemini_Generated_Image_kwsv6jkwsv6jkwsv.jfif">
+  <link rel="shortcut icon" href="../assets/images/Gemini_Generated_Image_kwsv6jkwsv6jkwsv.jfif">
+  <link rel="apple-touch-icon" href="../assets/images/Gemini_Generated_Image_kwsv6jkwsv6jkwsv.jfif">
+
+  <!-- โหลดระบบตรวจสอบสิทธิ์และแถบแจ้งเตือนโหมดดูอย่างเดียว -->
+  <script type="module" src="../js/permission-guard.js"></script>
+
+  <!-- Google Fonts & Font Awesome -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <!-- CSS External File -->
+  <link rel="stylesheet" href="../css/readiness.css">
+</head>
+<body>
+
+  <!-- Top Navigation Bar (คลิกที่โลโก้เพื่อกลับหน้าหลัก Portal) -->
+  <header class="top-navbar">
+    <div class="nav-container">
+      <div class="nav-brand">
+        <a href="../index.html" style="display: flex; align-items: center; text-decoration: none;" title="กลับหน้าหลัก Portal">
+          <div class="logo-frame">
+            <img
+              id="navbarAppLogo"
+              src="../assets/images/Gemini_Generated_Image_kwsv6jkwsv6jkwsv.jfif"
+              alt="โลโก้ระบบ"
+              class="navbar-app-logo"
+              style="display: none;"
+              onload="this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none';"
+              onerror="if(!this.dataset.retried && this.getAttribute('src') && !this.getAttribute('src').startsWith('../') && !this.getAttribute('src').startsWith('http') && !this.getAttribute('src').startsWith('data:')){ this.dataset.retried='1'; this.src='../' + this.getAttribute('src'); return; } this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+            >
+            <i class="fa-solid fa-clipboard-check fallback-icon"></i>
+          </div>
+        </a>
+
+        <div class="nav-title-group">
+          <h1>แบบตรวจสอบความพร้อมของห้องเรียน</h1>
+          <div class="nav-subtitle-row">
+            <span class="nav-subtitle-dot"></span>
+            <p id="schoolNameDisplay">วิทยาลัยเทคโนโลยีพณิชยการอยุธยา</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button id="newFormBtn" type="button" class="btn-new-form">
+          <i class="fa-solid fa-file-circle-plus"></i> <span>เขียนใบใหม่</span>
+        </button>
+        <button id="historyBtn" type="button" class="btn-history-doc">
+          <i class="fa-solid fa-folder-open"></i> <span>รายการที่บันทึกไว้</span>
+        </button>
+        <button id="saveBtn" type="button" class="btn-save-doc">
+          <i class="fa-solid fa-floppy-disk"></i> <span>บันทึกข้อมูล</span>
+        </button>
+        <button id="deleteCurrentBtn" type="button" class="btn-delete-current" style="display: none;">
+          <i class="fa-solid fa-trash-can"></i> <span>ลบรายการนี้</span>
+        </button>
+        <button id="printBtn" type="button" class="btn-print">
+          <i class="fa-solid fa-print"></i> <span>บันทึก & พิมพ์เอกสาร (PDF)</span>
+        </button>
+        <button class="nav-settings-btn" id="settingsBtn" type="button" title="ตั้งค่าระบบ">
+          <i class="fa-solid fa-gear" style="color: var(--primary-color, #319795);"></i> <span>ตั้งค่า</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Viewport จัดกึ่งกลางย่อขยายพอดีบนมือถือ -->
+  <div class="paper-viewport">
+    <div class="page-wrapper" id="printableDoc">
+
+      <!-- Header with Logo -->
+      <div class="doc-header">
+        <img src="../assets/images/LogoATCCthai.png" alt="โลโก้วิทยาลัย ATCC" class="doc-logo">
+        <div class="doc-title">แบบตรวจสอบความพร้อมของห้องเรียน ห้องปฏิบัติการ โรงฝึกงาน</div>
+
+        <div class="doc-info-row">
+          <strong>ภาคเรียนที่</strong>
+          <input type="text" id="termInput" class="input-header term-field">
+          <strong>ปีการศึกษา</strong>
+          <input type="text" id="yearInput" class="input-header year-field">
+        </div>
+
+        <div class="doc-info-row-single">
+          <strong>หมายเลขห้อง</strong>
+          <input type="text" id="roomNoInput" class="input-header room-field">
+        </div>
+      </div>
+
+      <!-- Instruction Notice -->
+      <div class="doc-notice">
+        <strong>คำชี้แจง</strong> ขอให้ครูผู้ดูแลห้องตามตารางการใช้ห้องที่แนบมากับเอกสารฉบับนี้ ตรวจสอบความพร้อมตามรายการ โดยกรอกข้อมูลให้ครบถ้วน
+      </div>
+
+      <!-- Checklist Table -->
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th style="width: 8%;">ลำดับ</th>
+            <th style="width: 32%;">รายการ</th>
+            <th style="width: 15%;">จำนวน</th>
+            <th style="width: 15%;">ใช้ได้</th>
+            <th style="width: 15%;">ชำรุด</th>
+            <th style="width: 15%;">หมายเหตุ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td class="col-item">โต๊ะ</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>2</td>
+            <td class="col-item">เก้าอี้</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>3</td>
+            <td class="col-item">จอทีวี</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>4</td>
+            <td class="col-item">ไมค์</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>5</td>
+            <td class="col-item">ลำโพง</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>6</td>
+            <td class="col-item">คอมพิวเตอร์ครู</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>7</td>
+            <td class="col-item">คอมพิวเตอร์นักศึกษา</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>8</td>
+            <td class="col-item">เครื่องปรับอากาศ</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>9</td>
+            <td class="col-item">พัดลม</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>10</td>
+            <td class="col-item">หลอดไฟ</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>11</td>
+            <td class="col-item">สัญญาณอินเตอร์เน็ต</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+          <tr>
+            <td>12</td>
+            <td class="col-item">บอร์ดให้ความรู้ในชั้นเรียน</td>
+            <td><input type="number" min="0" class="input-doc item-qty"></td>
+            <td><input type="number" min="0" class="input-doc item-usable"></td>
+            <td><input type="number" min="0" class="input-doc item-damaged"></td>
+            <td><input type="text" class="input-doc input-doc-text item-remark"></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- ปุ่มเพิ่มแถวที่ 13, 14... -->
+      <div class="no-print" style="margin: 6px 0 8px 0; display: flex; justify-content: flex-end;">
+        <button type="button" id="addCustomRowBtn" style="background: #319795; color: #fff; border: none; border-radius: 6px; padding: 5px 12px; font-family: 'Kanit', sans-serif; font-size: 0.84rem; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+          <i class="fa-solid fa-plus"></i> เพิ่มรายการ (13, 14...)
+        </button>
+      </div>
+
+      <!-- Extra Remarks -->
+      <div class="section-extra">
+        <div class="extra-line">
+          <span class="extra-label" id="extraItemsRangeLabel">อื่น ๆที่ไม่อยู่ในรายการที่ 1-12</span>
+          <input type="text" id="extraInput1" class="dotted-line-input">
+        </div>
+        <input type="text" id="extraInput2" class="dotted-line-input full-width">
+        <input type="text" id="extraInput3" class="dotted-line-input full-width">
+      </div>
+
+      <div class="section-extra" style="margin-top: 10px;">
+        <div class="extra-line">
+          <span class="extra-label">สิ่งที่อยากให้เพิ่มเติม</span>
+          <input type="text" id="suggestionInput1" class="dotted-line-input">
+        </div>
+        <input type="text" id="suggestionInput2" class="dotted-line-input full-width">
+      </div>
+
+      <!-- Signatures -->
+      <div class="sign-section">
+        <div class="sign-row">
+          <span class="sign-label">ลงชื่อ</span>
+          <span class="sign-space-line"></span>
+        </div>
+        <div class="role-row">
+          <div class="name-bracket-wrap">
+            <span class="bracket-char">(</span>
+            <div class="input-inline-wrap">
+              <span id="nameMirror" class="name-mirror"></span>
+              <input type="text" id="signatureInput" class="sign-name-clean">
+            </div>
+            <span class="bracket-char">)</span>
+          </div>
+        </div>
+        <div class="role-row">
+          <span class="role-text">(ครูผู้ดูแลห้อง)</span>
+        </div>
+        <div class="sign-row" style="margin-top: 4px;">
+          <span class="sign-label">ว/ด/ป</span>
+          <input type="text" id="dateInput" class="sign-line-input">
+        </div>
+      </div>
+
+      <div class="clear-both"></div>
+    </div>
+  </div>
+
+  <!-- Modal Pop-up ประวัติที่บันทึกไว้ -->
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="margin:0; font-size: 1.06rem;"><i class="fa-solid fa-folder-open" style="color: var(--primary-color);"></i> รายการแบบตรวจที่บันทึกไว้</h3>
+        <button id="closeModalBtn" type="button" style="border:none; background:none; font-size: 1.35rem; cursor:pointer;">&times;</button>
+      </div>
+      <div class="modal-body" id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- Modal Pop-up แจ้งเตือน / ยืนยัน (แทน alert และ confirm) -->
+  <div class="modal-backdrop no-print" id="readinessSystemDialog" style="z-index: 3500; display: none; align-items: center; justify-content: center; padding: 16px;">
+    <div class="modal-content" style="max-width: 400px; width: 100%; text-align: center; padding: 26px 22px; border-radius: 16px; font-family: 'Kanit', sans-serif;">
+      <div id="rdDialogIconWrap" style="width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 1.65rem; background: rgba(49, 151, 149, 0.16); color: #319795;">
+        <i id="rdDialogIcon" class="fa-solid fa-circle-info"></i>
+      </div>
+      <h3 id="rdDialogTitle" style="margin: 0 0 8px; font-size: 1.1rem; font-weight: 600;">แจ้งเตือน</h3>
+      <p id="rdDialogMessage" style="margin: 0 0 20px; font-size: 0.88rem; opacity: 0.85; line-height: 1.55; white-space: pre-line;">ข้อความแจ้งเตือน</p>
+      <div style="display: flex; justify-content: center; gap: 10px;">
+        <button type="button" id="rdDialogCancelBtn" style="display: none; min-width: 100px; padding: 8px 16px; border-radius: 8px; border: 1px solid #cbd5e0; background: #edf2f7; color: #2d3748; font-family: 'Kanit', sans-serif; font-size: 0.9rem; font-weight: 500; cursor: pointer;">ยกเลิก</button>
+        <button type="button" id="rdDialogConfirmBtn" style="min-width: 115px; padding: 8px 18px; border-radius: 8px; border: none; background: #319795; color: #ffffff; font-family: 'Kanit', sans-serif; font-size: 0.9rem; font-weight: 500; cursor: pointer;">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ฟังก์ชันกลางสำหรับป็อปอัพแจ้งเตือนและยืนยัน -->
+  <script>
+    window.showReadinessDialog = function ({ title = 'แจ้งเตือน', message = '', type = 'info', isConfirm = false, confirmText = 'ตกลง', cancelText = 'ยกเลิก' } = {}) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('readinessSystemDialog');
+        const iconWrap = document.getElementById('rdDialogIconWrap');
+        const iconEl = document.getElementById('rdDialogIcon');
+        const titleEl = document.getElementById('rdDialogTitle');
+        const msgEl = document.getElementById('rdDialogMessage');
+        const cancelBtn = document.getElementById('rdDialogCancelBtn');
+        const confirmBtn = document.getElementById('rdDialogConfirmBtn');
+
+        if (!modal) {
+          if (isConfirm) resolve(window.confirm(`${title}\n${message}`));
+          else { window.alert(`${title}\n${message}`); resolve(true); }
+          return;
+        }
+
+        const styles = {
+          info:    { icon: 'fa-solid fa-circle-info',          bg: 'rgba(49, 151, 149, 0.16)', color: '#319795', btnBg: '#319795' },
+          success: { icon: 'fa-solid fa-circle-check',         bg: 'rgba(56, 161, 105, 0.16)', color: '#38a169', btnBg: '#38a169' },
+          warning: { icon: 'fa-solid fa-triangle-exclamation', bg: 'rgba(214, 158, 46, 0.18)', color: '#d69e2e', btnBg: '#d69e2e' },
+          danger:  { icon: 'fa-solid fa-trash-can',            bg: 'rgba(229, 62, 62, 0.16)',  color: '#e53e3e', btnBg: '#e53e3e' },
+          lock:    { icon: 'fa-solid fa-lock',                 bg: 'rgba(126, 34, 206, 0.16)', color: '#9333ea', btnBg: '#7e22ce' }
+        };
+        const st = styles[type] || styles.info;
+
+        iconWrap.style.background = st.bg;
+        iconWrap.style.color = st.color;
+        iconEl.className = st.icon;
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+
+        confirmBtn.style.background = st.btnBg;
+        confirmBtn.textContent = confirmText;
+
+        if (isConfirm) {
+          cancelBtn.style.display = 'inline-block';
+          cancelBtn.textContent = cancelText;
+        } else {
+          cancelBtn.style.display = 'none';
+        }
+
+        const cleanup = (result) => {
+          modal.style.display = 'none';
+          confirmBtn.onclick = null;
+          cancelBtn.onclick = null;
+          modal.onclick = null;
+          resolve(result);
+        };
+
+        confirmBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+        modal.onclick = (e) => {
+          if (e.target === modal) cleanup(false);
+        };
+
+        modal.style.display = 'flex';
+      });
+    };
+  </script>
+
+  <!-- อัปเดตชื่อโรงเรียน Favicon และโลโก้เฉพาะแถบเมนูบน -->
+  <script type="module">
+    import { SCHOOL_INFO } from "../js/firebase-config.js";
+    const schoolName = SCHOOL_INFO?.name || localStorage.getItem('active_school_name');
+    const display = document.getElementById('schoolNameDisplay');
+    if (schoolName && display) {
+      display.textContent = schoolName;
+    }
+
+    const rawLogo = localStorage.getItem('active_school_logo') || SCHOOL_INFO?.logo;
+    if (rawLogo) {
+      const resolvedLogo = /^(https?:|data:|\/|\.\.\/)/.test(rawLogo) ? rawLogo : `../${rawLogo}`;
+      const navLogo = document.getElementById('navbarAppLogo');
+      if (navLogo) navLogo.src = resolvedLogo;
+      document.querySelectorAll('link[rel*="icon"]').forEach(el => {
+        el.href = resolvedLogo;
+      });
+    }
+  </script>
+
+  <!-- ล็อกรูป LogoATCCthai.png ในกระดาษ และดักจับการคลิกทุกปุ่มที่ห้ามแก้ไขในโหมดดูอย่างเดียว -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const paperLogo = document.querySelector('#printableDoc .doc-logo');
+      if (paperLogo) {
+        const fixedSrc = '../assets/images/LogoATCCthai.png';
+        paperLogo.setAttribute('src', fixedSrc);
+        new MutationObserver(() => {
+          if (paperLogo.getAttribute('src') !== fixedSrc) {
+            paperLogo.setAttribute('src', fixedSrc);
+          }
+        }).observe(paperLogo, { attributes: true, attributeFilter: ['src'] });
+      }
+    });
+
+    // ดักจับในระดับ document (Capture Phase) เพื่อบล็อกก่อนสคริปต์อื่นจะทำงาน
+    document.addEventListener('click', (e) => {
+      const isImp = localStorage.getItem('isImpersonating') === 'true' ||
+                    sessionStorage.getItem('isImpersonating') === 'true' ||
+                    document.body.classList.contains('is-impersonating');
+      if (!isImp) return;
+
+      const targetName = localStorage.getItem('inspectorName') || 'ผู้ใช้งาน';
+
+      if (e.target.closest('#settingsBtn')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.showReadinessDialog({
+          title: 'โหมดดูอย่างเดียว',
+          message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้`,
+          type: 'lock'
+        });
+        return;
+      }
+
+      if (e.target.closest('#saveBtn')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.showReadinessDialog({
+          title: 'โหมดดูอย่างเดียว',
+          message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถบันทึกหรือแก้ไขข้อมูลในบัญชีนี้ได้`,
+          type: 'lock'
+        });
+        return;
+      }
+
+      if (e.target.closest('#newFormBtn')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.showReadinessDialog({
+          title: 'โหมดดูอย่างเดียว',
+          message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถสร้างใบตรวจใหม่ในบัญชีนี้ได้`,
+          type: 'lock'
+        });
+        return;
+      }
+
+      if (e.target.closest('#addCustomRowBtn') || e.target.closest('.btn-remove-custom-row')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.showReadinessDialog({
+          title: 'โหมดดูอย่างเดียว',
+          message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถแก้ไขรายการในแบบตรวจของบัญชีนี้ได้`,
+          type: 'lock'
+        });
+        return;
+      }
+
+      if (e.target.closest('#deleteCurrentBtn') || e.target.closest('.btn-delete-sm')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.showReadinessDialog({
+          title: 'โหมดดูอย่างเดียว',
+          message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถลบข้อมูลในบัญชีนี้ได้`,
+          type: 'lock'
+        });
+        return;
+      }
+    }, true);
+  </script>
+
+  <!-- JavaScript External File -->
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/settings_modal.js"></script>
+  <script type="module" src="../js/readiness.js"></script>
+</body>
+</html>

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จัดการบริการระบบและลิงก์เชื่อมโยง - ระบบจัดการผู้ใช้งาน (Admin)</title>
+
+  <!-- Favicon Container -->
+  <link rel="icon" id="dynamicFavicon" href="">
+  <link rel="shortcut icon" href="">
+  <link rel="apple-touch-icon" href="">
+  <link rel="apple-touch-icon" sizes="152x152" href="">
+  <link rel="apple-touch-icon" sizes="180x180" href="">
+  <link rel="apple-touch-icon-precomposed" href="">
+
+  <!-- โหลดโลโก้และ Favicon จากไฟล์กลางทันที -->
+  <script type="module" src="../js/site-branding.js"></script>
+
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <!-- CSS Files -->
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/web-links.css">
+</head>
+<body>
+
+  <!-- Screen Loading Overlay -->
+  <div class="loading-overlay" id="globalLoader">
+    <div class="spinner-box">
+      <i class="fa-solid fa-spinner fa-spin"></i>
+      <p id="loadingText">กำลังบันทึกข้อมูล...</p>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="top-navbar app-header" id="appTopHeader">
+    <div class="nav-container admin-header-wrapper">
+      <div class="nav-brand header-brand">
+        <a href="admin.html" id="backAdminBtn" style="display: flex; align-items: center; text-decoration: none;" title="กลับหน้าผู้ดูแลระบบ (Admin)">
+          <div class="logo-frame app-logo-wrapper">
+            <img
+              id="headerBrandLogo"
+              alt="โลโก้ระบบ"
+              class="app-logo"
+              style="display: none;"
+              onload="if(this.getAttribute('src')){ this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none'; }"
+              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+            >
+            <i class="fa-solid fa-graduation-cap fallback-icon"></i>
+          </div>
+        </a>
+
+        <div class="nav-title-group">
+          <h1 class="header-title">
+            <i class="fa-solid fa-link title-icon"></i>
+            <span>จัดการบริการระบบและลิงก์เชื่อมโยง</span>
+          </h1>
+          <div class="nav-subtitle-row">
+            <span class="nav-subtitle-dot"></span>
+            <p id="schoolNameDisplay">ระบบจัดการเมนูบริการและสิทธิ์การใช้งานประจำสถานศึกษา</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- กลุ่มปุ่มนำทางด้านขวา -->
+      <div class="nav-actions admin-nav-group">
+        <button class="nav-pill-btn btn-settings" id="settingsBtn" type="button" title="ตั้งค่าระบบ">
+          <i class="fa-solid fa-gear"></i>
+          <span>ตั้งค่า</span>
+        </button>
+
+        <button class="user-profile-pill" id="logoutBtn" type="button" title="ออกจากระบบ">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span id="adminUserName">ออกระบบ</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="weblinks-container" style="margin-top: 96px;">
+
+    <!-- การ์ดที่ 1: ฟอร์มเพิ่ม / แก้ไขบริการระบบ -->
+    <section class="weblinks-card">
+      <div class="weblinks-header">
+        <h3 id="formTitleText">
+          <i class="fa-solid fa-plus-circle"></i> เพิ่มบริการระบบใหม่ / ลิงก์เชื่อมโยง
+        </h3>
+        <button type="button" id="cancelEditBtn" class="btn-cancel-edit" style="display: none;">
+          <i class="fa-solid fa-xmark"></i> ยกเลิกการแก้ไข
+        </button>
+      </div>
+
+      <p class="weblinks-desc">
+        กำหนดชื่อบริการ ลิงก์ปลายทาง สีไอคอน ระดับสิทธิ์การเข้าถึง และสิทธิ์ย่อยภายในบริการ เพื่อให้แสดงผลบนหน้า Portal ของสถานศึกษา
+      </p>
+
+      <input type="hidden" id="editingDocId" value="">
+
+      <div class="weblinks-form-grid">
+        <!-- แถวที่ 1: ชื่อบริการ + URL ลิงก์ -->
+        <div class="weblinks-form-row">
+          <div class="weblinks-form-group">
+            <label for="webLinkTitleInput">
+              <i class="fa-solid fa-tag" style="color: var(--primary-color);"></i> ชื่อบริการ / ชื่อระบบ *
+            </label>
+            <input type="text" id="webLinkTitleInput" class="custom-input" placeholder="เช่น ระบบตรวจห้องเรียน / ระบบเบิกพัสดุ">
+          </div>
+
+          <div class="weblinks-form-group">
+            <label for="webLinkUrlInput">
+              <i class="fa-solid fa-link" style="color: var(--accent-blue);"></i> URL ลิงก์ปลายทาง *
+            </label>
+            <input type="text" id="webLinkUrlInput" class="custom-input" placeholder="เช่น pages/inspection.html หรือ https://...">
+          </div>
+        </div>
+
+        <!-- แถวที่ 2: คำอธิบายบริการ -->
+        <div class="weblinks-form-group">
+          <label for="serviceDescInput">
+            <i class="fa-solid fa-align-left" style="color: var(--text-muted);"></i> คำอธิบายบริการ (แสดงใต้ชื่อการ์ดบนหน้า Portal)
+          </label>
+          <input type="text" id="serviceDescInput" class="custom-input" placeholder="เช่น บันทึกและตรวจสอบความเรียบร้อยของห้องเรียนประจำวัน">
+        </div>
+
+        <!-- แถวที่ 3: สิทธิ์ผู้เข้าใช้งาน + รหัสบริการ + ลำดับ -->
+        <div class="weblinks-form-row">
+          <div class="weblinks-form-group">
+            <label for="requiredRoleInput">
+              <i class="fa-solid fa-user-lock" style="color: #fbbf24;"></i> ระดับสิทธิ์ผู้เข้าใช้งาน
+            </label>
+            <select id="requiredRoleInput" class="custom-input">
+              <option value="user">สมาชิกทั่วไป (Member / Teacher)</option>
+              <option value="admin">เฉพาะผู้ดูแลระบบ (Admin Only)</option>
+            </select>
+          </div>
+
+          <div class="weblinks-form-group">
+            <label for="serviceKeyInput">
+              <i class="fa-solid fa-fingerprint" style="color: #38bdf8;"></i> รหัสอ้างอิงบริการ (Service Key)
+            </label>
+            <input type="text" id="serviceKeyInput" class="custom-input" placeholder="เว้นว่าง = สร้างอัตโนมัติ (เช่น inspection)">
+          </div>
+
+          <div class="weblinks-form-group" style="max-width: 140px; min-width: 120px;">
+            <label for="serviceOrderInput">
+              <i class="fa-solid fa-arrow-down-1-9" style="color: #34d399;"></i> ลำดับแสดงผล
+            </label>
+            <input type="number" id="serviceOrderInput" class="custom-input" min="1" value="1">
+          </div>
+        </div>
+
+        <!-- กล่องตั้งค่าสีและไอคอน -->
+        <div class="sub-panel-box">
+          <div class="sub-panel-title">
+            <i class="fa-solid fa-palette" style="color: #f1c40f;"></i>
+            <span>รูปแบบไอคอนและโทนสีการ์ด</span>
+          </div>
+
+          <div>
+            <span style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px;">
+              ชุดสีแนะนำ (คลิกเพื่อเลือกทันที):
+            </span>
+            <div id="presetColorsContainer" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+          </div>
+
+          <div class="color-pickers-row">
+            <div class="color-picker-chip">
+              <input type="color" id="iconColorInput" value="#2ecc71">
+              <span>สีไอคอน</span>
+              <input type="text" id="iconColorHexInput" class="hex-code-input" value="#2ecc71" maxlength="7" placeholder="#2ecc71">
+            </div>
+
+            <div class="color-picker-chip">
+              <input type="color" id="gradColor1Input" value="#0d3324">
+              <span>สีพื้นหลัง 1</span>
+              <input type="text" id="gradColor1HexInput" class="hex-code-input" value="#0d3324" maxlength="7" placeholder="#0d3324">
+            </div>
+
+            <div class="color-picker-chip">
+              <input type="color" id="gradColor2Input" value="#0d202d">
+              <span>สีพื้นหลัง 2</span>
+              <input type="text" id="gradColor2HexInput" class="hex-code-input" value="#0d202d" maxlength="7" placeholder="#0d202d">
+            </div>
+
+            <div class="color-picker-chip">
+              <input type="color" id="btnColorInput" value="#2ecc71">
+              <span>สีปุ่มกด</span>
+              <input type="text" id="btnColorHexInput" class="hex-code-input" value="#2ecc71" maxlength="7" placeholder="#2ecc71">
+            </div>
+          </div>
+
+          <div class="icon-selector-header">
+            <div class="selected-icon-preview-wrap">
+              <div id="selectedIconDisplayBox" class="selected-icon-box">
+                <i id="selectedIconDisplay" class="fa-solid fa-user-shield"></i>
+              </div>
+              <div>
+                <div style="font-size: 0.84rem; font-weight: 500; color: var(--text-heading);">ไอคอนที่เลือกใช้งาน</div>
+                <span id="selectedIconNameText" style="font-size: 0.78rem; color: var(--text-muted);">(fa-user-shield)</span>
+              </div>
+            </div>
+
+            <div class="icon-search-inputs">
+              <input type="text" id="searchIconInput" class="custom-input" placeholder="ค้นหาไอคอน เช่น chart, file..." style="font-size: 0.82rem; padding: 7px 10px;">
+              <input type="text" id="customIconClassInput" class="custom-input" placeholder="หรือพิมพ์คลาส เช่น fa-rocket" style="font-size: 0.82rem; padding: 7px 10px;">
+            </div>
+          </div>
+
+          <div id="iconGridContainer" class="icon-grid-box"></div>
+        </div>
+
+        <!-- กล่องตั้งค่าสิทธิ์ย่อยภายในบริการ -->
+        <div class="sub-panel-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <div class="sub-panel-title" style="margin-bottom: 0;">
+              <i class="fa-solid fa-key" style="color: #38bdf8;"></i>
+              <span>สิทธิ์ย่อยภายในบริการนี้ (Sub-Permissions)</span>
+            </div>
+
+            <button type="button" id="addSubPermissionRowBtn" class="btn-add-subperm">
+              <i class="fa-solid fa-plus"></i> เพิ่มช่องว่างเอง
+            </button>
+          </div>
+
+          <div>
+            <span style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 6px;">
+              <i class="fa-solid fa-wand-magic-sparkles" style="color: #38bdf8;"></i> กดเพิ่มสิทธิ์ย่อยสำเร็จรูป (1 คลิก):
+            </span>
+            <div id="subPermPresetChips" class="preset-perm-chips"></div>
+          </div>
+
+          <div class="quick-subperm-bar">
+            <input type="text" id="quickSubPermInput" class="custom-input" placeholder="พิมพ์ชื่อสิทธิ์ย่อยแล้วกด Enter เช่น อนุมัติคำขอ / บันทึกผลตรวจ...">
+            <button type="button" id="quickSubPermAddBtn" class="btn-quick-add-perm">
+              <i class="fa-solid fa-plus"></i> เพิ่ม
+            </button>
+          </div>
+
+          <div id="subPermissionsListContainer" style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="empty-subperm-hint" style="font-size: 0.8rem; color: var(--text-muted); text-align: center; padding: 10px; border: 1px dashed var(--border-color); border-radius: 8px;">
+              ยังไม่ได้เพิ่มสิทธิ์ย่อย (คลิกปุ่มสำเร็จรูปด้านบน หรือพิมพ์ชื่อสิทธิ์แล้วกด Enter ได้เลย)
+            </div>
+          </div>
+        </div>
+
+        <!-- กล่องตั้งค่าฟีเจอร์หลัก -->
+        <div class="sub-panel-box">
+          <div class="sub-panel-title">
+            <i class="fa-solid fa-list-check" style="color: #34d399;"></i>
+            <span>ฟีเจอร์หลักของบริการ (แสดงในหน้าต่างพรีวิวสำหรับผู้เยี่ยมชม)</span>
+          </div>
+          <textarea id="serviceFeaturesInput" class="custom-input" rows="3" placeholder="พิมพ์ฟีเจอร์หลักบรรทัดละ 1 ข้อ เช่น&#10;มอบหมายงานและกำหนดผู้รับผิดชอบพร้อมวันกำหนดส่ง&#10;อัปเดตเปอร์เซ็นต์ความคืบหน้าและส่งรายงานผลการดำเนินงาน"></textarea>
+        </div>
+
+        <!-- ปุ่มบันทึกข้อมูล -->
+        <button type="button" id="saveWebLinkBtn" class="btn-save-weblink">
+          <i id="saveBtnIcon" class="fa-solid fa-plus"></i>
+          <span id="saveBtnText">เพิ่มบริการเข้าสู่ระบบ</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- การ์ดที่ 2: รายการบริการทั้งหมดในระบบ -->
+    <section class="weblinks-card">
+      <div class="weblinks-header">
+        <h4>
+          <i class="fa-solid fa-layer-group" style="color: var(--primary-color);"></i>
+          <span>รายการบริการทั้งหมดในระบบ</span>
+        </h4>
+      </div>
+
+      <div id="adminWebLinksList" class="weblinks-list">
+        <p class="weblink-empty-text">กำลังโหลดรายการบริการ...</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal 1: เพิ่มสิทธิ์ย่อยด่วนบนการ์ดบริการ -->
+  <div id="quickServicePermModal" class="quick-modal-backdrop" style="display: none;">
+    <div class="quick-modal-card">
+      <div class="quick-modal-header">
+        <h3>
+          <i class="fa-solid fa-key" style="color: #38bdf8;"></i>
+          <span>เพิ่มสิทธิ์ย่อยให้: <strong id="quickModalServiceTitle" style="color: var(--primary-color);">-</strong></span>
+        </h3>
+        <button type="button" id="closeQuickModalBtn" class="quick-modal-close">&times;</button>
+      </div>
+
+      <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;">
+        เลือกจากปุ่มสำเร็จรูป หรือพิมพ์ชื่อสิทธิ์ใหม่ และกดที่ปุ่มไอคอนหน้าชื่อสิทธิ์เพื่อเปลี่ยนไอคอนได้ทันที
+      </p>
+
+      <div id="quickModalPresetChips" class="preset-perm-chips" style="margin-bottom: 10px;"></div>
+
+      <div class="quick-subperm-bar" style="margin-bottom: 12px;">
+        <input type="text" id="quickModalCustomInput" class="custom-input" placeholder="พิมพ์ชื่อสิทธิ์ย่อยใหม่ แล้วกด Enter...">
+        <button type="button" id="quickModalAddCustomBtn" class="btn-quick-add-perm">
+          <i class="fa-solid fa-plus"></i> เพิ่ม
+        </button>
+      </div>
+
+      <div style="font-size: 0.8rem; font-weight: 500; color: var(--text-heading); margin-bottom: 6px;">
+        รายการสิทธิ์ย่อยของบริการนี้:
+      </div>
+      <div id="quickModalCurrentList" class="quick-modal-perm-list"></div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+        <button type="button" id="cancelQuickModalBtn" class="btn-cancel-edit" style="color: var(--text-muted); border-color: var(--border-color); background: transparent;">ปิด</button>
+        <button type="button" id="saveQuickModalBtn" class="btn-save-weblink" style="width: auto; padding: 8px 18px; font-size: 0.86rem;">
+          <i class="fa-solid fa-floppy-disk"></i> บันทึกสิทธิ์ย่อย
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: พรีวิวหน้าต่างบริการ (จำลองมุมมองผู้เยี่ยมชม / Portal) -->
+  <div id="servicePreviewModal" class="quick-modal-backdrop" style="display: none; z-index: 9998;">
+    <div class="quick-modal-card" style="max-width: 460px; overflow: hidden; padding: 0;">
+      <div id="previewModalBanner" style="padding: 24px 22px 20px; background: linear-gradient(135deg, #0d3324 0%, #0d202d 100%); position: relative; border-bottom: 1px solid rgba(255,255,255,0.08);">
+        <button type="button" id="closePreviewModalBtn" class="quick-modal-close" style="position: absolute; top: 14px; right: 16px; background: rgba(0,0,0,0.35); width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">&times;</button>
+        
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <div id="previewModalIconBox" style="width: 58px; height: 58px; border-radius: 16px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 1.65rem; color: #2ecc71; flex-shrink: 0;">
+            <i id="previewModalIcon" class="fa-solid fa-user-shield"></i>
+          </div>
+          <div>
+            <span id="previewModalRoleBadge" style="display: inline-block; font-size: 0.72rem; padding: 2px 8px; border-radius: 6px; background: rgba(241, 196, 15, 0.2); color: #f1c40f; margin-bottom: 4px;">
+              🔒 Member
+            </span>
+            <h3 id="previewModalTitle" style="margin: 0; font-size: 1.15rem; color: #ffffff; font-weight: 600;">ชื่อบริการ</h3>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding: 20px 22px;">
+        <p id="previewModalDesc" style="font-size: 0.88rem; color: var(--text-muted, #cbd5e1); line-height: 1.55; margin-top: 0; margin-bottom: 14px;">
+          คำอธิบายบริการ...
+        </p>
+
+        <div id="previewModalFeaturesWrap" style="background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
+          <div style="font-size: 0.8rem; font-weight: 500; color: #34d399; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-list-check"></i>
+            <span>ความสามารถและฟีเจอร์หลัก</span>
+          </div>
+          <ul id="previewModalFeaturesList" style="margin: 0; padding-left: 18px; font-size: 0.82rem; color: var(--text-main, #e2e8f0); display: flex; flex-direction: column; gap: 6px;">
+          </ul>
+        </div>
+
+        <div style="font-size: 0.76rem; color: var(--text-muted); background: rgba(255,255,255,0.04); padding: 7px 10px; border-radius: 6px; margin-bottom: 16px; word-break: break-all;">
+          <i class="fa-solid fa-link" style="color: #38bdf8; margin-right: 4px;"></i>
+          ปลายทาง: <span id="previewModalUrl" style="color: #7dd3fc;">-</span>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" id="cancelPreviewModalBtn" class="btn-cancel-edit" style="color: var(--text-muted); border-color: var(--border-color); background: transparent;">ปิดหน้าต่าง</button>
+          <a id="previewModalOpenLinkBtn" href="#" target="_blank" style="text-decoration: none; padding: 8px 18px; border-radius: 8px; font-size: 0.88rem; font-weight: 500; background: #2ecc71; color: #0f172a; display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> ทดลองเปิดลิงก์
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: ป็อปอัพแจ้งเตือน / ยืนยัน (แทน alert และ confirm) -->
+  <div id="customSystemDialog" class="quick-modal-backdrop" style="display: none; z-index: 10000;">
+    <div class="quick-modal-card" style="max-width: 390px; text-align: center; padding: 24px 20px;">
+      <div id="dialogIconWrap" style="width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8;">
+        <i id="dialogIcon" class="fa-solid fa-circle-info"></i>
+      </div>
+      <h4 id="dialogTitle" style="margin: 0 0 8px; font-size: 1.05rem; color: var(--text-heading, #fff);">แจ้งเตือน</h4>
+      <p id="dialogMessage" style="margin: 0 0 20px; font-size: 0.86rem; color: var(--text-muted, #cbd5e1); line-height: 1.5;">ข้อความแจ้งเตือน</p>
+      
+      <div style="display: flex; justify-content: center; gap: 10px;">
+        <button type="button" id="dialogCancelBtn" class="btn-cancel-edit" style="display: none; min-width: 95px; color: var(--text-muted); border-color: var(--border-color); background: transparent;">ยกเลิก</button>
+        <button type="button" id="dialogConfirmBtn" class="btn-save-weblink" style="width: auto; min-width: 110px; padding: 8px 20px; font-size: 0.86rem;">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: เลือกไอคอนสำหรับสิทธิ์ย่อย (คัดเฉพาะไอคอนที่จำเป็น) -->
+  <div id="subPermIconPickerModal" class="quick-modal-backdrop" style="display: none; z-index: 9999;">
+    <div class="quick-modal-card" style="max-width: 400px;">
+      <div class="quick-modal-header">
+        <h3>
+          <i class="fa-solid fa-icons" style="color: #38bdf8;"></i>
+          <span>เลือกไอคอนสิทธิ์ย่อย</span>
+        </h3>
+        <button type="button" id="closeSubPermIconModalBtn" class="quick-modal-close">&times;</button>
+      </div>
+
+      <div id="subPermEssentialIconsGrid" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px;"></div>
+
+      <div style="display: flex; gap: 6px; align-items: center;">
+        <input type="text" id="subPermCustomIconInput" class="custom-input" placeholder="หรือพิมพ์คลาส เช่น fa-file-pdf" style="font-size: 0.8rem; padding: 6px 10px;">
+        <button type="button" id="applySubPermCustomIconBtn" class="btn-quick-add-perm" style="white-space: nowrap; padding: 6px 12px; font-size: 0.8rem;">
+          ใช้ไอคอน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ปรับระยะห่างเนื้อหาให้พอดีกับ Header ด้านบน -->
+  <script>
+    (function () {
+      const headerEl = document.getElementById('appTopHeader');
+      const mainEl = document.querySelector('.weblinks-container');
+      if (!headerEl || !mainEl) return;
+
+      function syncHeaderOffset() {
+        const h = headerEl.offsetHeight || 72;
+        mainEl.style.marginTop = (h + 22) + 'px';
+      }
+
+      syncHeaderOffset();
+      window.addEventListener('load', syncHeaderOffset);
+      window.addEventListener('resize', syncHeaderOffset);
+      if ('ResizeObserver' in window) {
+        new ResizeObserver(syncHeaderOffset).observe(headerEl);
+      }
+    })();
+  </script>
+
+  <!-- แสดงชื่อโรงเรียนและซิงก์โลโก้ -->
+  <script type="module">
+    import { SCHOOL_INFO } from "../js/firebase-config.js";
+
+    const schoolName = SCHOOL_INFO?.name || localStorage.getItem('active_school_name');
+    const badge = document.getElementById('schoolNameDisplay');
+    if (schoolName) {
+      document.title = `จัดการบริการระบบและลิงก์เชื่อมโยง | ${schoolName}`;
+      if (badge) badge.textContent = schoolName;
+    }
+
+    const logoImg = document.getElementById('headerBrandLogo');
+    const faviconEl = document.getElementById('dynamicFavicon');
+
+    function resolveSubpageAssetUrl(rawUrl) {
+      if (!rawUrl) return '';
+      const trimmed = rawUrl.trim();
+      if (!trimmed || trimmed === window.location.href) return '';
+      if (/^(https?:|data:|blob:|\/|\.\.\/)/i.test(trimmed)) return trimmed;
+      return `../${trimmed.replace(/^\.\//, '')}`;
+    }
+
+    function applyHeaderLogoUrl(rawUrl) {
+      if (!logoImg || !rawUrl) return;
+      const finalUrl = resolveSubpageAssetUrl(rawUrl);
+      if (!finalUrl) return;
+      if (logoImg.getAttribute('src') !== finalUrl) {
+        logoImg.src = finalUrl;
+      }
+    }
+
+    const initialCandidate =
+      SCHOOL_INFO?.logo ||
+      SCHOOL_INFO?.logoUrl ||
+      localStorage.getItem('site_logo') ||
+      localStorage.getItem('app_logo') ||
+      localStorage.getItem('school_logo') ||
+      localStorage.getItem('active_school_logo') ||
+      faviconEl?.getAttribute('href') ||
+      '';
+
+    if (initialCandidate) applyHeaderLogoUrl(initialCandidate);
+
+    if (faviconEl) {
+      const observer = new MutationObserver(() => {
+        const hrefVal = faviconEl.getAttribute('href');
+        if (hrefVal && (!logoImg.getAttribute('src') || logoImg.style.display === 'none')) {
+          applyHeaderLogoUrl(hrefVal);
+        }
+      });
+      observer.observe(faviconEl, { attributes: true, attributeFilter: ['href'] });
+    }
+  </script>
+
+  <!-- JS Modules -->
+  <script type="module" src="../js/version-checker.js"></script>
+  <script type="module" src="../js/settings_modal.js"></script>
+  <script type="module" src="../js/web-links.js"></script>
+</body>
+</html>
