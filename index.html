@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ระบบบริหารจัดการงานแผนก COMIT</title>
+
+  <!-- Favicon Container (อัปเดตอัตโนมัติจากไฟล์กลาง site-branding.js) -->
+  <link rel="icon" id="dynamicFavicon" href="">
+  <link rel="shortcut icon" href="">
+  <link rel="apple-touch-icon" href="">
+
+  <!-- โหลดโลโก้และ Favicon จากไฟล์กลางทันที -->
+  <script type="module" src="js/site-branding.js"></script>
+  <!-- โหลดระบบตรวจสอบสิทธิ์และแถบแจ้งเตือนโหมดดูอย่างเดียว -->
+  <script type="module" src="js/permission-guard.js"></script>
+
+  <!-- Font Awesome & Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/index.css">
+</head>
+<body>
+
+  <!-- Header Banner -->
+  <header class="app-header">
+    <div class="header-content">
+      <div class="brand-group">
+        <div class="brand-logo-wrapper">
+          <img 
+            id="headerBrandLogo"
+            alt="โลโก้ระบบ" 
+            class="brand-logo" 
+            onload="this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none';"
+            onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-block';"
+            style="display: none;"
+          >
+          <i class="fa-solid fa-graduation-cap fallback-icon" style="display: none; color: var(--primary-color, #319795); font-size: 1.4rem;"></i>
+        </div>
+        <span class="brand-title" id="portalBrandTitle">ระบบบริหารจัดการงานแผนก COMIT</span>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+        <!-- ปุ่มตั้งค่าระบบ -->
+        <button class="user-status-btn" id="settingsBtn" type="button" title="ตั้งค่าระบบ">
+          <i class="fa-solid fa-gear" style="color: var(--primary-color, #319795);"></i>
+          <span>ตั้งค่า</span>
+        </button>
+
+        <a href="pages/login.html" class="btn-login-nav" id="loginTriggerBtn">
+          <i class="fa-solid fa-right-to-bracket" id="userStatusIcon"></i>
+          <span id="userStatusText">เข้าสู่ระบบ</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero-section">
+    <div class="hero-banner">
+      <div class="announcement-badge">
+        <i class="fa-solid fa-bullhorn"></i>
+        <span>ยินดีต้อนรับสู่แอปพลิเคชันจัดการและตรวจความพร้อมประจำสถานศึกษา</span>
+      </div>
+      <h1 class="hero-title">ระบบบริหารจัดการและติดตามสถานะห้องเรียน</h1>
+      <p class="hero-subtitle">
+        ยกระดับมาตรฐานห้องเรียนและห้องปฏิบัติการ อำนวยความสะดวกให้คณะครูและผู้ดูแล สามารถรายงานผลการตรวจประจำวัน พิมพ์แบบฟอร์มความพร้อม และติดตามสถิติวินิจฉัยได้อย่างรวดเร็วแม่นยำ
+      </p>
+    </div>
+  </section>
+
+  <!-- บอร์ดข่าวประชาสัมพันธ์ -->
+  <section class="news-section">
+    <div class="news-container">
+      <div class="news-header">
+        <div class="news-title-group">
+          <i class="fa-solid fa-newspaper" style="color: var(--primary-color, #319795);"></i>
+          <span>บอร์ดข่าวประชาสัมพันธ์</span>
+        </div>
+        <span class="news-badge-count">ประกาศล่าสุด</span>
+      </div>
+
+      <div class="news-list" id="newsBoardContainer">
+        <div style="text-align: center; color: var(--nav-icon); padding: 20px; font-size: 0.9rem;">
+          <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i> กำลังโหลดข่าวประชาสัมพันธ์...
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Grid Navigation -->
+  <main class="features-section">
+    <div class="section-label">
+      <i class="fa-solid fa-cubes"></i>
+      <span>เลือกบริการที่ต้องการใช้งาน</span>
+    </div>
+
+    <div class="portal-grid" id="mainPortalGrid">
+      <!-- Admin Panel Card -->
+      <a href="pages/admin.html" id="adminPortalCard" class="portal-card service-card" data-service="admin" style="display: none; border: 1px solid #f1c40f; background: rgba(241, 196, 15, 0.06);">
+        <div>
+          <div class="card-icon-wrapper" style="background: rgba(241, 196, 15, 0.2); color: #f1c40f;">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <div class="card-title" style="color: #eab308;">ระบบจัดการผู้ดูแล (Admin Panel)</div>
+          <div class="card-desc">ศูนย์ควบคุมหลักสำหรับผู้ดูแลระบบ จัดการอนุมัติสิทธิ์ผู้ใช้งาน ตรวจสอบคำขอลงทะเบียน และโพสต์ประกาศข่าวประชาสัมพันธ์</div>
+        </div>
+        <div class="card-action" style="color: #eab308;">
+          <span>เข้าสู่หน้าผู้ดูแลระบบ</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </div>
+      </a>
+
+      <!-- Container Render บริการ -->
+      <div id="dynamicServicesContainer" style="display: contents;">
+        <div style="grid-column: 1 / -1; text-align: center; color: var(--nav-icon); padding: 30px; font-size: 0.9rem;">
+          <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i> กำลังโหลดรายการบริการ...
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <div>
+      <span id="schoolNameDisplay">ระบบบริหารจัดการและตรวจความพร้อมห้องเรียน</span> &bull; พัฒนาเพื่อสนับสนุนการบริหารจัดการสถานศึกษา
+    </div>
+  </footer>
+
+  <!-- Pop-up Modal สำหรับผู้เยี่ยมชม (Guest Preview Modal) -->
+  <div class="modal-overlay" id="guestPreviewModal" style="display: none;">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="modal-header">
+        <h2 id="guestModalTitle">
+          <i class="fa-solid fa-lock" style="color: #f1c40f;"></i> ข้อมูลบริการสำหรับสมาชิก
+        </h2>
+        <button class="modal-close-btn" id="closeGuestModalBtn" type="button" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding-top: 4px;">
+        <div style="background: rgba(241, 196, 15, 0.12); border: 1px solid rgba(241, 196, 15, 0.35); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; display: flex; gap: 8px; align-items: flex-start; font-size: 0.85rem; color: #d69e2e;">
+          <i class="fa-solid fa-shield-halved" style="margin-top: 3px;"></i>
+          <span><strong>เฉพาะผู้ได้รับการอนุมัติสิทธิ์:</strong> คุณกำลังเข้าใช้งานในฐานะผู้เยี่ยมชม จึงไม่สามารถเข้าสู่หน้าระบบจริงได้</span>
+        </div>
+
+        <div style="background: var(--modal-list-bg); padding: 14px; border-radius: 10px; border: 1px solid var(--modal-border);">
+          <h4 id="guestServiceName" style="color: var(--primary-color); margin: 0 0 8px 0; font-size: 1rem; display: flex; align-items: center; gap: 8px;">
+            <i id="guestServiceIcon" class="fa-solid fa-info-circle"></i>
+            <span>ชื่อบริการ</span>
+          </h4>
+          <p id="guestServiceDesc" style="font-size: 0.88rem; color: var(--modal-text); line-height: 1.5; margin-bottom: 10px;">
+            รายละเอียดบริการ...
+          </p>
+          <div style="border-top: 1px dashed var(--modal-border); padding-top: 8px; margin-top: 8px;">
+            <strong style="font-size: 0.82rem; color: var(--nav-icon); display: block; margin-bottom: 4px;">ฟีเจอร์หลักในหน้านี้:</strong>
+            <ul id="guestServiceFeatures" style="font-size: 0.82rem; color: var(--nav-icon); padding-left: 18px; margin: 0; line-height: 1.6;">
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content: flex-end;">
+        <button class="btn btn-secondary" id="closeGuestModalBtn2" type="button">ปิดหน้านี้</button>
+        <a href="pages/login.html" class="btn btn-primary" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem;">
+          <i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ / สมัครสมาชิก
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pop-up Modal สำหรับตั้งค่าระบบ (Settings Modal) -->
+  <div class="modal-overlay" id="settingsModal" style="display: none;">
+    <div class="modal-card" style="max-width: 500px; width: 92%;">
+      
+      <div class="modal-header">
+        <h2>
+          <i class="fa-solid fa-sliders" style="color: var(--primary-color, #319795);"></i>
+          <span>ตั้งค่าระบบและการแสดงผล</span>
+        </h2>
+        <button class="modal-close-btn" id="closeSettingsModal" type="button" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding-top: 4px;">
+        
+        <div class="settings-status-box">
+          <i class="fa-solid fa-user-circle" style="font-size: 1.2rem; color: var(--nav-icon);"></i>
+          <span>สถานะปัจจุบัน: <strong id="settingsUserRoleText" style="color: #38bdf8;">กำลังโหลด...</strong></span>
+        </div>
+
+        <!-- 1. ส่วนตั้งค่าข้อมูลส่วนตัว -->
+        <div id="nameSettingContainer" style="display: none; flex-direction: column; gap: 10px; margin-bottom: 15px; border-bottom: 1px dashed var(--modal-border); padding-bottom: 15px;">
+          <label class="settings-label">ข้อมูลโปรไฟล์ผู้ตรวจ</label>
+          <div style="display: flex; gap: 8px;">
+            <select id="profileTitleSelect" class="settings-input" style="width: auto; min-width: 82px;">
+              <option value="นาย">นาย</option>
+              <option value="นางสาว">นางสาว</option>
+              <option value="นาง">นาง</option>
+              <option value="ดร.">ดร.</option>
+              <option value="ผศ.">ผศ.</option>
+              <option value="รศ.">รศ.</option>
+              <option value="ศ.">ศ.</option>
+            </select>
+            <input type="text" id="profileNameInput" class="settings-input" placeholder="ชื่อ-นามสกุล" style="flex: 1;">
+          </div>
+
+          <label class="settings-label" style="margin-top: 4px;">ห้องเรียนที่รับผิดชอบดูแล</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" id="settingsRoomInput" class="settings-input" placeholder="เช่น 232 หรือพิมพ์ห้องเพิ่ม" style="flex: 1;">
+            <button id="settingsAddRoomBtn" type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 0.85rem;">+ เพิ่ม</button>
+          </div>
+          
+          <div id="settingsRoomChips" style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px;"></div>
+          
+          <div style="margin-top: 2px;">
+            <span style="font-size: 0.78rem; color: var(--nav-icon); display: block; margin-bottom: 4px;">เลือกห้องที่มีในระบบทันที:</span>
+            <div id="availableRoomChipsContainer" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+          </div>
+
+          <button id="saveProfileNameBtn" type="button" class="btn btn-primary" style="margin-top: 6px; width: 100%; padding: 8px;">
+            <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัวและห้อง
+          </button>
+        </div>
+
+        <!-- 2. ส่วนตั้งค่าธีมและสี -->
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <label class="settings-label">การแสดงผลและธีม (Appearance)</label>
+          
+          <div class="settings-option-row">
+            <span style="font-size: 0.85rem;">สลับธีมมืด / สว่าง</span>
+            <button id="modalThemeToggleBtn" type="button" class="btn btn-secondary" style="padding: 5px 12px; font-size: 0.8rem;">สลับธีม</button>
+          </div>
+
+          <div class="settings-option-row">
+            <span style="font-size: 0.85rem;">เลือกโทนสีหลัก (Primary Color)</span>
+            <input type="color" id="primaryColorPicker" value="#319795" style="border: none; background: none; width: 32px; height: 32px; cursor: pointer;">
+          </div>
+
+          <button id="resetThemeBtn" type="button" class="settings-reset-btn">
+            <i class="fa-solid fa-rotate-left"></i> รีเซ็ตเป็นค่าเริ่มต้น
+          </button>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <span id="appVersionBadge" class="version-badge">v1.0.1</span>
+        <button id="saveSettingsBtn" type="button" class="btn btn-primary" style="padding: 6px 16px; font-size: 0.85rem;">
+          บันทึกและปิด
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script type="module" src="js/version-checker.js"></script>
+  <script type="module" src="js/index.js"></script>
+
+  <!-- ซิงก์โลโก้และชื่อโรงเรียนประจำโดเมนลงแถบหัวเว็บและบอร์ดข่าว -->
+  <script type="module">
+    import { SCHOOL_INFO } from "./js/firebase-config.js";
+
+    function syncSchoolBranding() {
+      if (!SCHOOL_INFO) return;
+
+      const schoolId = String(SCHOOL_INFO.id || "1");
+      const schoolName = (SCHOOL_INFO.name || "").trim();
+      const shortName = (SCHOOL_INFO.shortName || "").trim();
+      const logoPath = (SCHOOL_INFO.logo || "").trim();
+
+      if (schoolName) localStorage.setItem("active_school_name", schoolName);
+      if (logoPath) localStorage.setItem("active_school_logo", logoPath);
+
+      if (logoPath) {
+        const headerLogo = document.getElementById("headerBrandLogo");
+        if (headerLogo && !headerLogo.src.endsWith(logoPath)) {
+          headerLogo.src = logoPath;
+        }
+        document.querySelectorAll('link[rel*="icon"]').forEach((link) => {
+          link.href = logoPath;
+        });
+      }
+
+      if (schoolId !== "1") {
+        const displayLabel = shortName || schoolName;
+        if (displayLabel) {
+          const pageTitle = `ระบบบริหารจัดการงานแผนก ${displayLabel}`;
+          document.title = pageTitle;
+          const brandEl = document.getElementById("portalBrandTitle");
+          if (brandEl) brandEl.textContent = pageTitle;
+        }
+      }
+    }
+
+    syncSchoolBranding();
+    document.addEventListener("DOMContentLoaded", () => {
+      syncSchoolBranding();
+      setTimeout(syncSchoolBranding, 200);
+    });
+
+    const newsBoard = document.getElementById("newsBoardContainer");
+    if (newsBoard && SCHOOL_INFO?.logo) {
+      const observer = new MutationObserver(() => {
+        newsBoard.querySelectorAll("img").forEach((img) => {
+          if (img.src && img.src.includes("Gemini_Generated_Image_kwsv6jkwsv6jkwsv") && SCHOOL_INFO.id !== "1") {
+            img.src = SCHOOL_INFO.logo;
+          }
+        });
+      });
+      observer.observe(newsBoard, { childList: true, subtree: true });
+    }
+  </script>
+</body>
+</html>
