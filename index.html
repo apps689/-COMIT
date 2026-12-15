@@ -170,7 +170,7 @@
 
   <!-- Pop-up Modal สำหรับตั้งค่าระบบ (Settings Modal) -->
   <div class="modal-overlay" id="settingsModal" style="display: none;">
-    <div class="modal-card" style="max-width: 500px; width: 92%;">
+    <div class="modal-card" style="max-width: 520px; width: 92%;">
       
       <div class="modal-header">
         <h2>
@@ -187,9 +187,9 @@
           <span>สถานะปัจจุบัน: <strong id="settingsUserRoleText" style="color: #38bdf8;">กำลังโหลด...</strong></span>
         </div>
 
-        <!-- 1. ส่วนตั้งค่าข้อมูลส่วนตัว -->
+        <!-- 1. ส่วนตั้งค่าข้อมูลส่วนตัว ชั้นเรียนของตัวเอง และห้องที่ดูแล -->
         <div id="nameSettingContainer" style="display: none; flex-direction: column; gap: 10px; margin-bottom: 15px; border-bottom: 1px dashed var(--modal-border); padding-bottom: 15px;">
-          <label class="settings-label">ข้อมูลโปรไฟล์ผู้ตรวจ</label>
+          <label class="settings-label">ข้อมูลโปรไฟล์ผู้ใช้งาน</label>
           <div style="display: flex; gap: 8px;">
             <select id="profileTitleSelect" class="settings-input" style="width: auto; min-width: 82px;">
               <option value="นาย">นาย</option>
@@ -203,21 +203,49 @@
             <input type="text" id="profileNameInput" class="settings-input" placeholder="ชื่อ-นามสกุล" style="flex: 1;">
           </div>
 
-          <label class="settings-label" style="margin-top: 4px;">ห้องเรียนที่รับผิดชอบดูแล</label>
-          <div style="display: flex; gap: 6px;">
-            <input type="text" id="settingsRoomInput" class="settings-input" placeholder="เช่น 232 หรือพิมพ์ห้องเพิ่ม" style="flex: 1;">
-            <button id="settingsAddRoomBtn" type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 0.85rem;">+ เพิ่ม</button>
-          </div>
-          
-          <div id="settingsRoomChips" style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px;"></div>
-          
-          <div style="margin-top: 2px;">
-            <span style="font-size: 0.78rem; color: var(--nav-icon); display: block; margin-bottom: 4px;">เลือกห้องที่มีในระบบทันที:</span>
-            <div id="availableRoomChipsContainer" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+          <!-- 📌 ชั้นเรียนของตัวเอง (สังกัดของผู้ใช้งาน เช่น HIT-2/1, ปวช.2/1) -->
+          <div style="background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 10px; padding: 10px 12px; margin-top: 2px;">
+            <label for="profileOwnClassInput" class="settings-label" style="margin-bottom: 6px;">
+              <i class="fa-solid fa-graduation-cap" style="color: var(--primary-color, #319795); margin-right: 4px;"></i>
+              ชั้นเรียนของตัวเอง <span style="font-size: 0.78rem; color: var(--nav-icon); font-weight: 400;">(เช่น HIT-2/1, ปวช.2/1 - ไม่บังคับ)</span>
+            </label>
+            <input type="text" id="profileOwnClassInput" class="settings-input" placeholder="พิมพ์ชั้นเรียนของตัวเอง หรือกดเลือกด้านล่าง" style="width: 100%;">
+            <div style="margin-top: 6px;">
+              <span style="font-size: 0.75rem; color: var(--nav-icon); display: block; margin-bottom: 4px;">เลือกชั้นเรียนของตัวเองด่วน:</span>
+              <div id="ownClassQuickContainer" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+            </div>
           </div>
 
-          <button id="saveProfileNameBtn" type="button" class="btn btn-primary" style="margin-top: 6px; width: 100%; padding: 8px;">
-            <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัวและห้อง
+          <!-- 📌 ส่วนที่ 1: หมายเลขห้องที่ดูแล (ระบบตรวจห้อง เช่น 421) -->
+          <div style="background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 10px; padding: 10px 12px;">
+            <label class="settings-label" style="margin-bottom: 6px;">
+              <i class="fa-solid fa-door-closed" style="color: var(--primary-color, #319795); margin-right: 4px;"></i>
+              หมายเลขห้องที่ดูแล <span style="font-size: 0.78rem; color: var(--nav-icon); font-weight: 400;">(เช่น 421 - ไม่บังคับ)</span>
+            </label>
+            <div style="display: flex; gap: 6px;">
+              <input type="text" id="settingsRoomInput" class="settings-input" placeholder="เช่น 421 หรือพิมพ์เลขห้องเพิ่ม" style="flex: 1;">
+              <button id="settingsAddRoomBtn" type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 0.85rem; white-space: nowrap;">+ เพิ่ม</button>
+            </div>
+            
+            <div id="settingsRoomChips" style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;"></div>
+            
+            <div style="margin-top: 6px;">
+              <span style="font-size: 0.75rem; color: var(--nav-icon); display: block; margin-bottom: 4px;">เลือกหมายเลขห้องที่มีในระบบด่วน:</span>
+              <div id="availableRoomChipsContainer" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+            </div>
+          </div>
+
+          <!-- 📌 ส่วนที่ 2: ห้องเรียนที่อยู่หรือดูแล (ระบบนักศึกษาฝึกงาน เช่น HIT-2/1) -->
+          <div style="background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 10px; padding: 10px 12px;">
+            <label class="settings-label" style="margin-bottom: 4px;">
+              <i class="fa-solid fa-chalkboard-user" style="color: var(--primary-color, #319795); margin-right: 4px;"></i>
+              ห้องเรียนที่อยู่หรือดูแล <span style="font-size: 0.78rem; color: var(--nav-icon); font-weight: 400;">(เช่น HIT-2/1 - กดเลือกห้องเรียน)</span>
+            </label>
+            <div id="settingsClassRoomsContainer" style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;"></div>
+          </div>
+
+          <button id="saveProfileNameBtn" type="button" class="btn btn-primary" style="margin-top: 6px; width: 100%; padding: 9px;">
+            <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัว
           </button>
         </div>
 

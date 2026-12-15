@@ -77,6 +77,16 @@
 
     <!-- CARD 1: ฟอร์มเข้าสู่ระบบ (LOGIN) -->
     <div class="login-card-full" id="loginSection">
+      <!-- 📌 แถบ Bar สลับหน้า Sign In / Sign Up -->
+      <div class="auth-tab-bar" role="tablist" aria-label="สลับหน้าเข้าสู่ระบบและสมัครสมาชิก">
+        <button type="button" class="auth-tab-btn active" id="tabLoginBtn" data-auth-tab="login" role="tab" aria-selected="true">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+        <button type="button" class="auth-tab-btn" id="tabRegisterBtn" data-auth-tab="register" role="tab" aria-selected="false">
+          <i class="fa-solid fa-user-plus"></i> Sign Up
+        </button>
+      </div>
+
       <div class="login-card-header">
         <div class="login-icon-circle" id="loginIconCircle">
           <i class="fa-solid fa-user-lock"></i>
@@ -103,7 +113,12 @@
             <label for="loginPassword" style="margin-bottom: 0;"><i class="fa-solid fa-key"></i> รหัสผ่าน:</label>
             <a href="#" id="forgotPasswordLink" style="font-size: 0.82rem; color: #38bdf8; text-decoration: none;">ลืมรหัสผ่าน?</a>
           </div>
-          <input type="password" id="loginPassword" class="custom-input" placeholder="กรอกรหัสผ่าน" required autocomplete="current-password">
+          <div class="password-input-wrap">
+            <input type="password" id="loginPassword" class="custom-input" placeholder="กรอกรหัสผ่าน" required autocomplete="current-password">
+            <button type="button" class="toggle-pwd-btn" data-toggle-pwd="loginPassword" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
         </div>
 
         <div id="loginErrorMsg" class="login-error-badge" style="display: none;">
@@ -138,6 +153,16 @@
 
     <!-- CARD 2: ฟอร์มสมัครสมาชิก (REGISTER) -->
     <div class="login-card-full" id="registerSection" style="display: none;">
+      <!-- 📌 แถบ Bar สลับหน้า Sign In / Sign Up -->
+      <div class="auth-tab-bar" role="tablist" aria-label="สลับหน้าเข้าสู่ระบบและสมัครสมาชิก">
+        <button type="button" class="auth-tab-btn" data-auth-tab="login" role="tab" aria-selected="false">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+        <button type="button" class="auth-tab-btn active register-tab" data-auth-tab="register" role="tab" aria-selected="true">
+          <i class="fa-solid fa-user-plus"></i> Sign Up
+        </button>
+      </div>
+
       <div class="login-card-header">
         <div class="login-icon-circle register-icon">
           <i class="fa-solid fa-user-plus"></i>
@@ -185,11 +210,26 @@
           <input type="text" id="regFullName" class="custom-input" placeholder="เช่น สมชาย ใจดี" required>
         </div>
 
-        <!-- 📌 ระบบเพิ่มหมายเลขห้องทีละห้อง + ปุ่มเลือกห้องด่วน -->
+        <!-- 📌 ชั้นเรียนของตัวเอง (สังกัดของผู้ใช้งาน เช่น HIT-2/1, ปวช.2/1) -->
         <div class="form-group">
-          <label for="regRoomInput"><i class="fa-solid fa-door-closed"></i> หมายเลขห้องที่ดูแล (กรอกตัวเลขแล้วกดเพิ่ม):</label>
+          <label for="regOwnClassInput">
+            <i class="fa-solid fa-graduation-cap"></i> ชั้นเรียนของตัวเอง
+            <span style="font-size: 0.78rem; color: var(--textarea-read); font-weight: 400;">(เช่น HIT-2/1, ปวช.2/1 - ไม่บังคับ)</span>:
+          </label>
+          <input type="text" id="regOwnClassInput" class="custom-input" placeholder="พิมพ์ชั้นเรียนของตัวเอง หรือกดเลือกด้านล่าง">
+          <div style="margin-top: 8px;">
+            <label style="font-size: 0.8rem; color: #a0aec0; display: block; margin-bottom: 4px;">
+              <i class="fa-solid fa-hand-pointer" style="color: var(--primary-green, #2ecc71);"></i> เลือกชั้นเรียนของตัวเองด่วน:
+            </label>
+            <div id="regOwnClassQuickContainer" class="room-select-grid"></div>
+          </div>
+        </div>
+
+        <!-- 📌 ส่วนที่ 1: หมายเลขห้องที่ดูแล (ระบบตรวจห้อง เช่น 421, 421/1) -->
+        <div class="form-group">
+          <label for="regRoomInput"><i class="fa-solid fa-door-closed"></i> หมายเลขห้องที่ดูแล (กรอกเลขห้องแล้วกดเพิ่ม):</label>
           <div class="add-room-input-group">
-            <input type="number" id="regRoomInput" class="custom-input" placeholder="เช่น 421" min="1">
+            <input type="text" id="regRoomInput" class="custom-input" placeholder="เช่น 421 หรือ 421/1">
             <button type="button" class="btn-add-room" id="regAddRoomBtn"><i class="fa-solid fa-plus"></i> เพิ่มห้อง</button>
           </div>
           <div id="regRoomChips" class="room-chips-container"></div>
@@ -199,8 +239,14 @@
             <label style="font-size: 0.8rem; color: #a0aec0; display: block; margin-bottom: 4px;">
               <i class="fa-solid fa-hand-pointer" style="color: var(--primary-color, #319795);"></i> เลือกห้องที่มีอยู่ในระบบด่วน:
             </label>
-            <div id="regAvailableChipsContainer" style="display: flex; flex-wrap: wrap; gap: 4px; max-height: 100px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;"></div>
+            <div id="regAvailableChipsContainer" class="room-select-grid"></div>
           </div>
+        </div>
+
+        <!-- 📌 ส่วนที่ 2: ห้องเรียนที่ดูแล (ระบบนักศึกษาฝึกงาน เช่น HIT-2/1) -->
+        <div class="form-group">
+          <label><i class="fa-solid fa-chalkboard-user"></i> ห้องเรียนที่ดูแล (เช่น HIT-2/1 - กดเลือกห้องที่ดูแล):</label>
+          <div id="regClassRoomsContainer" class="room-select-grid"></div>
         </div>
 
         <div class="form-group">
@@ -210,7 +256,12 @@
 
         <div class="form-group">
           <label for="regPassword"><i class="fa-solid fa-lock"></i> รหัสผ่าน:</label>
-          <input type="password" id="regPassword" class="custom-input" placeholder="ตั้งรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)" required autocomplete="new-password">
+          <div class="password-input-wrap">
+            <input type="password" id="regPassword" class="custom-input" placeholder="ตั้งรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)" required autocomplete="new-password">
+            <button type="button" class="toggle-pwd-btn" data-toggle-pwd="regPassword" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
         </div>
 
         <div id="regErrorMsg" class="login-error-badge" style="display: none;">
@@ -231,13 +282,13 @@
 
   <!-- MODAL POPUP (สำหรับผู้ใช้ Google ครั้งแรก หรือผู้ใช้ที่ยังไม่ได้ระบุห้อง) -->
   <div class="modal-overlay" id="googleSetupModal" style="display: none;">
-    <div class="modal-box">
+    <div class="modal-box" style="max-height: 92vh; overflow-y: auto;">
       <div class="login-card-header">
         <div class="login-icon-circle register-icon">
           <i class="fa-solid fa-user-pen"></i>
         </div>
         <h2>ลงทะเบียนเข้าใช้งานครั้งแรก</h2>
-        <p>โปรดเลือกคำนำหน้านามและระบุชื่อ-นามสกุลจริง พร้อมเพิ่มห้องที่ดูแล</p>
+        <p>โปรดเลือกคำนำหน้านามและระบุชื่อ-นามสกุลจริง พร้อมเลือกห้องที่ดูแล</p>
       </div>
 
       <form id="googleSetupForm" onsubmit="return false;">
@@ -260,11 +311,26 @@
           <input type="text" id="modalFullName" class="custom-input" placeholder="เช่น นาวิน พวงเกตุ" required>
         </div>
 
-        <!-- 📌 ระบบเพิ่มหมายเลขห้องทีละห้อง สำหรับ Google Modal + ปุ่มเลือกห้องด่วน -->
+        <!-- 📌 ชั้นเรียนของตัวเอง สำหรับ Google Modal -->
         <div class="form-group">
-          <label for="modalRoomInput"><i class="fa-solid fa-door-closed"></i> หมายเลขห้องที่ดูแล (กรอกตัวเลขแล้วกดเพิ่ม):</label>
+          <label for="modalOwnClassInput">
+            <i class="fa-solid fa-graduation-cap"></i> ชั้นเรียนของตัวเอง
+            <span style="font-size: 0.78rem; color: var(--textarea-read); font-weight: 400;">(เช่น HIT-2/1, ปวช.2/1 - ไม่บังคับ)</span>:
+          </label>
+          <input type="text" id="modalOwnClassInput" class="custom-input" placeholder="พิมพ์ชั้นเรียนของตัวเอง หรือกดเลือกด้านล่าง">
+          <div style="margin-top: 8px;">
+            <label style="font-size: 0.8rem; color: #a0aec0; display: block; margin-bottom: 4px;">
+              <i class="fa-solid fa-hand-pointer" style="color: var(--primary-green, #2ecc71);"></i> เลือกชั้นเรียนของตัวเองด่วน:
+            </label>
+            <div id="modalOwnClassQuickContainer" class="room-select-grid"></div>
+          </div>
+        </div>
+
+        <!-- 📌 ส่วนที่ 1: หมายเลขห้องที่ดูแล สำหรับ Google Modal -->
+        <div class="form-group">
+          <label for="modalRoomInput"><i class="fa-solid fa-door-closed"></i> หมายเลขห้องที่ดูแล (กรอกเลขห้องแล้วกดเพิ่ม):</label>
           <div class="add-room-input-group">
-            <input type="number" id="modalRoomInput" class="custom-input" placeholder="เช่น 421" min="1">
+            <input type="text" id="modalRoomInput" class="custom-input" placeholder="เช่น 421 หรือ 421/1">
             <button type="button" class="btn-add-room" id="modalAddRoomBtn"><i class="fa-solid fa-plus"></i> เพิ่มห้อง</button>
           </div>
           <div id="modalRoomChips" class="room-chips-container"></div>
@@ -274,8 +340,14 @@
             <label style="font-size: 0.8rem; color: #a0aec0; display: block; margin-bottom: 4px;">
               <i class="fa-solid fa-hand-pointer" style="color: var(--primary-color, #319795);"></i> เลือกห้องที่มีอยู่ในระบบด่วน:
             </label>
-            <div id="modalAvailableChipsContainer" style="display: flex; flex-wrap: wrap; gap: 4px; max-height: 100px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;"></div>
+            <div id="modalAvailableChipsContainer" class="room-select-grid"></div>
           </div>
+        </div>
+
+        <!-- 📌 ส่วนที่ 2: ห้องเรียนที่ดูแล (เช่น HIT-2/1) สำหรับ Google Modal -->
+        <div class="form-group">
+          <label><i class="fa-solid fa-chalkboard-user"></i> ห้องเรียนที่ดูแล (เช่น HIT-2/1 - กดเลือกห้องที่ดูแล):</label>
+          <div id="modalClassRoomsContainer" class="room-select-grid"></div>
         </div>
 
         <button class="btn btn-primary login-submit-btn" id="submitModalBtn" style="margin-top: 10px;">
@@ -299,12 +371,22 @@
       <form id="forceResetPasswordForm" onsubmit="return false;">
         <div class="form-group">
           <label for="newForcePassword"><i class="fa-solid fa-lock"></i> รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร):</label>
-          <input type="password" id="newForcePassword" class="custom-input" placeholder="กรอกรหัสผ่านใหม่" required autocomplete="new-password">
+          <div class="password-input-wrap">
+            <input type="password" id="newForcePassword" class="custom-input" placeholder="กรอกรหัสผ่านใหม่" required autocomplete="new-password">
+            <button type="button" class="toggle-pwd-btn" data-toggle-pwd="newForcePassword" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
         </div>
 
         <div class="form-group">
           <label for="confirmForcePassword"><i class="fa-solid fa-shield-check"></i> ยืนยันรหัสผ่านใหม่อีกครั้ง:</label>
-          <input type="password" id="confirmForcePassword" class="custom-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" required autocomplete="new-password">
+          <div class="password-input-wrap">
+            <input type="password" id="confirmForcePassword" class="custom-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" required autocomplete="new-password">
+            <button type="button" class="toggle-pwd-btn" data-toggle-pwd="confirmForcePassword" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
         </div>
 
         <div id="forceResetErrorMsg" class="login-error-badge" style="display: none;">

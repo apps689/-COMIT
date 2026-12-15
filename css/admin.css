@@ -1,8 +1,8 @@
 /* ============================================================================
    Admin Panel Custom Styles (css/admin.css)
-   - รองรับการทำงานร่วมกับ admin (9).js ครบทุกฟีเจอร์
+   - รองรับการทำงานร่วมกับ admin.js ครบทุกฟีเจอร์
    - สไตล์กระจกฝ้า (Glassmorphism) & ธีมมืด/สว่างนุ่มนวล (0.65s ease)
-   - รองรับแถบกลุ่มสิทธิ์สำเร็จรูป, เปลี่ยนกลุ่มสิทธิ์ด่วนในตาราง, สวิตช์ modern-switch และ Modal ไดนามิก
+   - รองรับแถบกลุ่มสิทธิ์สำเร็จรูป, เปลี่ยนกลุ่มสิทธิ์ด่วนในตาราง, ตารางเรียนส่วนกลางรายวัน และ Modal ไดนามิก
    ============================================================================ */
 
 :root {
@@ -1089,6 +1089,101 @@ input[type="checkbox"].modern-switch:disabled {
   cursor: not-allowed;
 }
 
+/* ================= จัดการห้องเรียนหลักและตารางเรียนส่วนกลางรายวัน ================= */
+.master-schedule-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.master-add-room-group {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  min-width: 240px;
+  max-width: 420px;
+}
+
+.schedule-day-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.schedule-day-tab-btn {
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 7px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--card-sub-bg);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.schedule-day-tab-btn:hover:not(.active) {
+  border-color: var(--primary-color);
+  color: var(--text-heading);
+  background: rgba(49, 151, 149, 0.1);
+}
+
+.schedule-day-tab-btn.active {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #ffffff;
+  box-shadow: 0 4px 12px var(--primary-glow);
+}
+
+.master-schedule-table {
+  min-width: 860px;
+}
+
+.room-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(49, 151, 149, 0.18);
+  border: 1px solid rgba(49, 151, 149, 0.42);
+  color: #4fd1c5;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+body.light-mode .room-code-pill,
+body:not(.dark-mode) .room-code-pill {
+  background: rgba(49, 151, 149, 0.12);
+  color: #0f766e;
+}
+
+.schedule-table-input {
+  width: 100%;
+  min-width: 120px;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.84rem;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
+  color: var(--text-heading);
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.65s ease;
+}
+
+.schedule-table-input:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(49, 151, 149, 0.22);
+}
+
 /* Master Room Chips */
 .room-chip {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -1502,6 +1597,10 @@ input[type="checkbox"].modern-switch:disabled {
   #userStatusFilter {
     width: 100% !important;
     min-width: 100% !important;
+  }
+
+  .master-add-room-group {
+    max-width: 100%;
   }
 
   .bulk-action-bar {

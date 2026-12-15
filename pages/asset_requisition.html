@@ -690,7 +690,7 @@
       <i class="fa-solid fa-barcode"></i>
     </button>
 
-    <button type="button" class="nav-action-btn" id="settingsBtn" title="ตั้งค่าระบบ">
+    <button type="button" class="nav-action-btn" id="settingsBtn" title="ตั้งค่าระบบและการแสดงผล">
       <i class="fa-solid fa-gear"></i>
     </button>
   </nav>
@@ -909,39 +909,6 @@
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- MODAL 6: หน้าต่างตั้งค่าระบบ (#settingsModal) -->
-  <!-- ========================================================= -->
-  <div id="settingsModal" class="modal-backdrop" style="z-index: 2500;">
-    <div class="modal-box" style="max-width: 460px;">
-      <div class="modal-header">
-        <h3><i class="fa-solid fa-gear"></i> ตั้งค่าระบบ</h3>
-        <button type="button" id="closeSettingsModalX">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div style="background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-          <div>
-            <div style="font-weight: 600; font-size: 0.94rem; color: var(--modal-text);">โหมดการแสดงผล (ธีม)</div>
-            <div id="settingsThemeLabel" style="font-size: 0.8rem; color: var(--textarea-read);">กำลังใช้งาน: โหมดมืด (Dark Mode)</div>
-          </div>
-          <button type="button" id="modalThemeSwitchBtn" class="btn btn-primary" style="white-space: nowrap;">
-            <i class="fa-solid fa-sun"></i> สลับธีม
-          </button>
-        </div>
-
-        <div style="background: var(--modal-list-bg); border: 1px solid var(--modal-border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px;">
-          <div style="font-weight: 600; font-size: 0.94rem; color: var(--modal-text);">ทางลัดระบบ</div>
-          <a href="../index.html" class="btn btn-outline" style="text-decoration: none; justify-content: center;">
-            <i class="fa-solid fa-house"></i> กลับหน้าหลัก Portal รวมบริการ
-          </a>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" id="closeSettingsModalBtn" class="btn btn-secondary">ปิดหน้าต่าง</button>
-      </div>
-    </div>
-  </div>
-
   <!-- อัปเดตชื่อโรงเรียน โลโก้ ระบบสลับธีม และปุ่มด้านล่าง -->
   <script type="module">
     import { SCHOOL_INFO } from "../js/firebase-config.js";
@@ -1002,11 +969,9 @@
     }
 
     // =========================================================
-    // ระบบสลับธีม สว่าง / มืด (#themeToggleBtn & #modalThemeSwitchBtn)
+    // ซิงก์ปุ่มสลับธีมบนแถบเมนูล่าง (#themeToggleBtn) กับระบบกลาง
     // =========================================================
     const themeToggleBtn = document.getElementById('themeToggleBtn');
-    const modalThemeSwitchBtn = document.getElementById('modalThemeSwitchBtn');
-    const settingsThemeLabel = document.getElementById('settingsThemeLabel');
 
     function syncThemeUI() {
       const isDark = document.body.classList.contains('dark-mode');
@@ -1015,16 +980,6 @@
           ? '<i class="fa-solid fa-sun"></i>'
           : '<i class="fa-solid fa-moon"></i>';
         themeToggleBtn.title = isDark ? 'สลับเป็นโหมดสว่าง (Light Mode)' : 'สลับเป็นโหมดมืด (Dark Mode)';
-      }
-      if (settingsThemeLabel) {
-        settingsThemeLabel.textContent = isDark
-          ? 'กำลังใช้งาน: โหมดมืด (Dark Mode)'
-          : 'กำลังใช้งาน: โหมดสว่าง (Light Mode)';
-      }
-      if (modalThemeSwitchBtn) {
-        modalThemeSwitchBtn.innerHTML = isDark
-          ? '<i class="fa-solid fa-sun"></i> เปลี่ยนเป็นโหมดสว่าง'
-          : '<i class="fa-solid fa-moon"></i> เปลี่ยนเป็นโหมดมืด';
       }
     }
 
@@ -1038,62 +993,16 @@
 
     syncThemeUI();
     themeToggleBtn?.addEventListener('click', toggleAppTheme);
-    modalThemeSwitchBtn?.addEventListener('click', toggleAppTheme);
+    window.addEventListener('appThemeChanged', syncThemeUI);
 
     // เชื่อมปุ่มสแกนบาร์โค้ดบน Bottom Nav
     document.getElementById('bottomNavScanBtn')?.addEventListener('click', () => {
       document.getElementById('openScannerModalBtn')?.click();
     });
-
-    // จัดการปุ่มตั้งค่า (#settingsBtn) และปุ่มปิด #settingsModal
-    const settingsBtn = document.getElementById('settingsBtn');
-    const settingsModal = document.getElementById('settingsModal');
-
-    document.getElementById('closeSettingsModalX')?.addEventListener('click', () => {
-      if (settingsModal) settingsModal.style.display = 'none';
-    });
-    document.getElementById('closeSettingsModalBtn')?.addEventListener('click', () => {
-      if (settingsModal) settingsModal.style.display = 'none';
-    });
-    settingsModal?.addEventListener('click', (e) => {
-      if (e.target === settingsModal) settingsModal.style.display = 'none';
-    });
-
-    if (settingsBtn) {
-      settingsBtn.addEventListener('click', (e) => {
-        const isImp = localStorage.getItem('isImpersonating') === 'true' && Boolean(localStorage.getItem('impersonatedUserId'));
-        if (isImp) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          const targetName = localStorage.getItem('inspectorName') || 'ผู้ใช้งาน';
-          if (typeof window.showAssetSystemDialog === 'function') {
-            window.showAssetSystemDialog({
-              title: 'โหมดดูอย่างเดียว',
-              message: `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้เพื่อความเป็นส่วนตัว`,
-              type: 'lock'
-            });
-          } else {
-            const modal = document.getElementById('customSystemDialog');
-            if (modal) {
-              document.getElementById('dialogTitle').textContent = 'โหมดดูอย่างเดียว';
-              document.getElementById('dialogMessage').textContent = `กำลังทดสอบสิทธิ์ในฐานะ: ${targetName}\nไม่สามารถเปิดตั้งค่าหรือแก้ไขข้อมูลบัญชีของผู้อื่นได้เพื่อความเป็นส่วนตัว`;
-              document.getElementById('dialogCancelBtn').style.display = 'none';
-              document.getElementById('dialogPromptWrap').style.display = 'none';
-              document.getElementById('dialogConfirmBtn').onclick = () => { modal.style.display = 'none'; };
-              modal.style.display = 'flex';
-            }
-          }
-          return;
-        }
-
-        syncThemeUI();
-        if (settingsModal) {
-          settingsModal.style.display = 'flex';
-        }
-      }, true);
-    }
   </script>
 
+  <!-- โหลดหน้าต่างตั้งค่าระบบมาตรฐานกลาง -->
+  <script type="module" src="../js/settings_modal.js"></script>
   <script type="module" src="../js/version-checker.js"></script>
   <script type="module" src="../js/asset_requisition.js"></script>
 </body>

@@ -661,6 +661,13 @@ body.light-mode #fixedTopControls {
   border-radius: 9px;
 }
 
+#fixedTopControls.collapsed {
+  background: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  min-height: 0;
+}
+
 #fixedTopControls.collapsed .container {
   display: none;
 }
@@ -680,11 +687,13 @@ body.light-mode #fixedTopControls {
   font-family: 'Kanit', sans-serif;
   font-size: 0.72rem;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+  z-index: 106;
   transition: color 0.18s ease, background 0.18s ease;
 }
 
@@ -1437,6 +1446,10 @@ textarea.form-control {
   -webkit-backdrop-filter: blur(4px);
 }
 
+.modal-overlay.active {
+  display: flex !important;
+}
+
 .modal-card {
   width: 100%;
   max-height: calc(100vh - 32px);
@@ -1543,11 +1556,18 @@ body.light-mode .modal-close-btn:hover {
   flex-shrink: 0;
 }
 
-.modal-sub-box {
+.modal-sub-box,
+.shared-box-muted {
   background: var(--modal-list-bg, rgba(30, 41, 59, 0.65));
   border: 1px solid var(--modal-border, rgba(255, 255, 255, 0.12));
   border-radius: 12px;
   padding: 12px 14px;
+}
+
+body.light-mode #settingsModal .shared-box-muted {
+  background: #f8fafc;
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #1e293b;
 }
 
 .settings-section-title {

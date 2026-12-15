@@ -599,6 +599,68 @@
     </div>
   </div>
 
+  <!-- Modal: ขีดเขียน / วงจุดบนรูปภาพก่อนอัปโหลด -->
+  <div class="annotate-modal-overlay" id="imageAnnotateModal">
+    <div class="annotate-header">
+      <button type="button" class="annotate-top-btn cancel" id="cancelAnnotateBtn">
+        <i class="fa-solid fa-xmark"></i> ยกเลิก
+      </button>
+      <span class="annotate-title">
+        <i class="fa-solid fa-pen-nib"></i> วงจุดที่ผิด / ขีดเขียนบนภาพ
+      </span>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" class="annotate-top-btn" id="undoAnnotateBtn" title="ย้อนกลับ 1 ขั้น" disabled>
+          <i class="fa-solid fa-rotate-left"></i> ย้อนกลับ
+        </button>
+        <button type="button" class="annotate-top-btn" id="clearAnnotateBtn" title="ล้างเส้นทั้งหมด">
+          <i class="fa-solid fa-eraser"></i> ล้าง
+        </button>
+      </div>
+    </div>
+
+    <div class="annotate-canvas-stage" id="annotateCanvasStage">
+      <canvas id="annotateCanvas"></canvas>
+    </div>
+
+    <div class="annotate-footer">
+      <!-- แถวเลือกเครื่องมือ + ขนาดเส้น -->
+      <div class="annotate-controls-row">
+        <div class="annotate-tool-group" id="annotateToolGroup">
+          <button type="button" class="annotate-tool-btn active" data-tool="pen" title="ปากกาวาดอิสระ">
+            <i class="fa-solid fa-pen"></i> วาดอิสระ
+          </button>
+          <button type="button" class="annotate-tool-btn" data-tool="circle" title="ลากวงกลมครอบจุด">
+            <i class="fa-regular fa-circle"></i> วงกลม
+          </button>
+          <button type="button" class="annotate-tool-btn" data-tool="arrow" title="ลากลูกศรชี้จุด">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> ลูกศร
+          </button>
+        </div>
+
+        <div class="annotate-size-group" id="annotateSizeGroup" title="ขนาดเส้น">
+          <button type="button" class="annotate-size-btn" data-size="3"><span style="width:6px;height:6px;"></span></button>
+          <button type="button" class="annotate-size-btn active" data-size="6"><span style="width:10px;height:10px;"></span></button>
+          <button type="button" class="annotate-size-btn" data-size="10"><span style="width:15px;height:15px;"></span></button>
+        </div>
+      </div>
+
+      <!-- แถวเลือกสี + ปุ่มยืนยันอัปโหลด -->
+      <div class="annotate-controls-row">
+        <div class="annotate-color-group" id="annotateColorGroup">
+          <button type="button" class="annotate-color-btn active" data-color="#ef4444" style="background:#ef4444;" title="สีแดง"></button>
+          <button type="button" class="annotate-color-btn" data-color="#facc15" style="background:#facc15;" title="สีเหลือง"></button>
+          <button type="button" class="annotate-color-btn" data-color="#22c55e" style="background:#22c55e;" title="สีเขียว"></button>
+          <button type="button" class="annotate-color-btn" data-color="#38bdf8" style="background:#38bdf8;" title="สีฟ้า"></button>
+          <button type="button" class="annotate-color-btn" data-color="#ffffff" style="background:#ffffff;" title="สีขาว"></button>
+        </div>
+
+        <button type="button" class="btn btn-primary annotate-confirm-btn" id="confirmAnnotateUploadBtn">
+          <i class="fa-solid fa-cloud-arrow-up"></i> บันทึกและอัปโหลดรูป
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========================================================= -->
   <!-- Modal: ป็อปอัพแจ้งเตือน / ยืนยัน (แทน alert และ confirm) -->
   <!-- ========================================================= -->

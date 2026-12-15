@@ -21,8 +21,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
   <!-- CSS Files -->
-  <link rel="stylesheet" href="../css/style.css">
-  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/style.css?v=1.0.1">
+  <link rel="stylesheet" href="../css/admin.css?v=1.0.1">
 </head>
 <body>
 
@@ -242,31 +242,75 @@
         </div>
 
         <div class="news-card">
-          <div class="news-card-header">
+          <div class="news-card-header" style="flex-wrap: wrap; gap: 10px;">
             <h3>
               <i class="fa-solid fa-door-open"></i>
-              <span>จัดการรายชื่อห้องเรียนหลักในระบบ</span>
+              <span>จัดการห้องเรียนหลักและตารางเรียนส่วนกลาง</span>
             </h3>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="copyDayScheduleBtn" class="btn-action-sm" style="background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); padding: 8px 13px;" title="คัดลอกตารางเรียนของวันที่เลือกไปทุกวันจันทร์–ศุกร์">
+                <i class="fa-solid fa-copy"></i> คัดลอกวันนี้ไปทั้งสัปดาห์
+              </button>
+              <button type="button" id="saveAllMasterSchedulesBtn" class="btn-refresh">
+                <i class="fa-solid fa-floppy-disk"></i> บันทึกตารางทั้งหมด
+              </button>
+            </div>
           </div>
 
-          <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 16px;">
-            เพิ่มหรือลบห้องเรียนต้นแบบ (Room Template) สำหรับให้ทุกหน้าแสดงผลตรงกัน
+          <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 14px;">
+            เพิ่มห้องเรียนหลักและกำหนดตารางการใช้ห้องแยกตามวัน (จันทร์–ศุกร์) พิมพ์ช่วงเวลาเป็นตัวเลข 8 หลัก เช่น <strong>08301030</strong> ระบบจะจัดรูปแบบให้อัตโนมัติ
           </p>
 
-          <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
-            <input type="text" id="adminAddRoomInput" class="custom-input" placeholder="กรอกชื่อห้อง เช่น 421, L234 หรือ R101" style="flex: 1; min-width: 200px;">
-            <button type="button" id="adminAddRoomBtn" class="btn-submit-news" style="background: #3182ce; padding: 10px 18px; width: auto; white-space: nowrap;">
-              <i class="fa-solid fa-plus"></i> เพิ่มห้องเรียนใหม่
-            </button>
+          <!-- แถบเพิ่มห้องเรียนใหม่ + ค้นหาห้อง/ครู/วิชา -->
+          <div class="master-schedule-toolbar">
+            <div class="master-add-room-group">
+              <input type="text" id="adminAddRoomInput" maxlength="4" class="custom-input" placeholder="รหัสห้อง เช่น 421, L234, R101">
+              <button type="button" id="adminAddRoomBtn" class="btn-submit-news" style="background: #3182ce; padding: 10px 16px; width: auto; white-space: nowrap;">
+                <i class="fa-solid fa-plus"></i> เพิ่มห้องเรียนใหม่
+              </button>
+            </div>
+
+            <div class="users-search-box" style="max-width: 310px;">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="masterRoomSearchInput" class="custom-input" placeholder="ค้นหาห้อง, ครูผู้สอน, วิชา...">
+            </div>
           </div>
 
-          <label style="font-size: 0.88rem; font-weight: 500; display: block; margin-bottom: 8px;">
-            <i class="fa-solid fa-list-check" style="color: var(--primary-color);"></i> รายชื่อห้องเรียนที่มีอยู่ในระบบทั้งหมด:
-          </label>
-
-          <div id="adminMasterRoomContainer" style="display: flex; flex-wrap: wrap; gap: 8px; max-height: 250px; overflow-y: auto; padding: 12px; background: var(--card-sub-bg); border: 1px solid var(--border-color); border-radius: 12px;">
-            <span style="font-size: 0.85rem; color: var(--text-muted);">กำลังโหลดรายการห้องเรียน...</span>
+          <!-- แถบเลือกวัน (จันทร์ - ศุกร์) -->
+          <div id="masterScheduleDayTabs" class="schedule-day-tabs" role="tablist">
+            <button type="button" class="schedule-day-tab-btn" data-day="mon">วันจันทร์</button>
+            <button type="button" class="schedule-day-tab-btn" data-day="tue">วันอังคาร</button>
+            <button type="button" class="schedule-day-tab-btn" data-day="wed">วันพุธ</button>
+            <button type="button" class="schedule-day-tab-btn" data-day="thu">วันพฤหัสบดี</button>
+            <button type="button" class="schedule-day-tab-btn" data-day="fri">วันศุกร์</button>
           </div>
+
+          <!-- ตารางจัดการห้องเรียนหลักและตารางเรียนรายวัน -->
+          <div class="admin-card-wrapper" style="box-shadow: none;">
+            <table class="admin-table master-schedule-table">
+              <thead>
+                <tr>
+                  <th style="width: 125px;">ห้องเรียน</th>
+                  <th style="min-width: 165px;">ครูผู้สอน</th>
+                  <th style="min-width: 185px;">รายวิชา</th>
+                  <th style="min-width: 145px;">ระดับชั้น / กลุ่มเรียน</th>
+                  <th style="min-width: 175px;">ช่วงเวลาเรียน</th>
+                  <th style="width: 125px; text-align: center;">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="adminMasterRoomTableBody">
+                <tr>
+                  <td colspan="6" class="table-loading-text">กำลังโหลดรายการห้องเรียน...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Datalists สำหรับแนะนำข้อความอัตโนมัติ -->
+          <datalist id="masterTeacherDatalist"></datalist>
+          <datalist id="masterSubjectDatalist"></datalist>
+          <datalist id="masterClassGroupDatalist"></datalist>
+          <datalist id="masterPeriodTimeDatalist"></datalist>
         </div>
       </section>
     </div>
@@ -285,7 +329,7 @@
       <div class="modal-body">
         <div class="storage-info-card">
           <p><span>ความจุรวม:</span> <strong id="totalStorage">กำลังดึงข้อมูล...</strong></p>
-          <p><span>ใช้ไปแล้ว:</span> <strong id="usedStorage" class="text-danger">กำลังดึงข้อมูล...</strong></p>
+          <p><span>ใช้งานไปแล้ว:</span> <strong id="usedStorage" class="text-danger">กำลังดึงข้อมูล...</strong></p>
           <p><span>พื้นที่คงเหลือ:</span> <strong id="freeStorage" class="text-success">กำลังดึงข้อมูล...</strong></p>
         </div>
 
@@ -449,8 +493,8 @@
   </script>
 
   <!-- JS Module -->
-  <script type="module" src="../js/version-checker.js"></script>
-  <script type="module" src="../js/settings_modal.js"></script>
-  <script type="module" src="../js/admin.js"></script>
+  <script type="module" src="../js/version-checker.js?v=1.0.1"></script>
+  <script type="module" src="../js/settings_modal.js?v=1.0.1"></script>
+  <script type="module" src="../js/admin.js?v=1.0.1"></script>
 </body>
 </html>

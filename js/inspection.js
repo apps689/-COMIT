@@ -163,6 +163,19 @@ let imageSourceModal, closeImageSourceModal, captureCameraBtn, chooseGalleryBtn;
 let pendingUploadRoomId = null;
 let pendingUploadItemKey = null;
 
+// State & DOM สำหรับระบบวงจุด / ขีดเขียนบนรูปภาพก่อนและหลังอัปโหลด
+let imageAnnotateModal, cancelAnnotateBtn, undoAnnotateBtn, clearAnnotateBtn, annotateCanvas, confirmAnnotateUploadBtn;
+let annotateCtx = null;
+let annotateBaseImage = null;
+let annotateStrokes = [];
+let currentAnnotateStroke = null;
+let isAnnotateDrawing = false;
+let annotateActiveTool = 'pen';
+let annotateActiveSize = 6;
+let annotateActiveColor = '#ef4444';
+let annotateTargetRoomId = null;
+let annotateTargetItemKey = null;
+
 let exportBackupBtn, importBackupInput;
 
 // Search & Filter DOM Variables
@@ -1467,6 +1480,13 @@ document.addEventListener('DOMContentLoaded', () => {
   captureCameraBtn = document.getElementById('captureCameraBtn');
   chooseGalleryBtn = document.getElementById('chooseGalleryBtn');
 
+  imageAnnotateModal = document.getElementById('imageAnnotateModal');
+  cancelAnnotateBtn = document.getElementById('cancelAnnotateBtn');
+  undoAnnotateBtn = document.getElementById('undoAnnotateBtn');
+  clearAnnotateBtn = document.getElementById('clearAnnotateBtn');
+  annotateCanvas = document.getElementById('annotateCanvas');
+  confirmAnnotateUploadBtn = document.getElementById('confirmAnnotateUploadBtn');
+
   exportBackupBtn = document.getElementById('exportBackupBtn');
   importBackupInput = document.getElementById('importBackupInput');
 
@@ -1476,6 +1496,7 @@ document.addEventListener('DOMContentLoaded', () => {
   showMyRoomsBtn = document.getElementById('showMyRoomsBtn');
 
   initAllScheduleChipWidgets();
+  initImageAnnotationUI();
   ensureImageViewerNavigationUI();
   setupImpersonationBanner();
   applyPermissionsToUI();
@@ -3259,13 +3280,16 @@ function renderImageMarkup(imgUrl, altText, roomId, itemKey, updatedBy, isEditab
            style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 10px; cursor: pointer;"
       >
       ${(isEditable || canDelete) ? `
-      <div class="img-action-overlay" style="position: absolute; top: 2px; right: 2px; display: flex; gap: 3px; z-index: 10;">
+      <div class="img-action-overlay" style="position: absolute; top: 2px; right: 2px; display: flex; gap: 2px; z-index: 10;">
         ${isEditable ? `
-        <button type="button" class="img-btn edit-img-btn" data-id="${roomId}" item="${itemKey}" action="uploadImg" title="เปลี่ยนรูปภาพ" style="background: rgba(0, 0, 0, 0.75); color: #38bdf8; border: 1px solid #38bdf8; border-radius: 4px; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.65rem; padding: 0;">
-          <i class="fa-solid fa-pen" style="pointer-events: none;"></i>
+        <button type="button" class="img-btn annotate-img-btn" data-id="${roomId}" item="${itemKey}" action="annotateImg" title="ขีดเขียน / วงจุดบนรูปภาพ" style="background: rgba(0, 0, 0, 0.78); color: #fbbf24; border: 1px solid #fbbf24; border-radius: 4px; width: 21px; height: 21px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.62rem; padding: 0;">
+          <i class="fa-solid fa-pen-nib" style="pointer-events: none;"></i>
+        </button>
+        <button type="button" class="img-btn edit-img-btn" data-id="${roomId}" item="${itemKey}" action="uploadImg" title="เปลี่ยนรูปภาพใหม่" style="background: rgba(0, 0, 0, 0.78); color: #38bdf8; border: 1px solid #38bdf8; border-radius: 4px; width: 21px; height: 21px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.62rem; padding: 0;">
+          <i class="fa-solid fa-camera-rotate" style="pointer-events: none;"></i>
         </button>` : ''}
         ${canDelete ? `
-        <button type="button" class="img-btn delete-img-btn" data-id="${roomId}" item="${itemKey}" action="deleteImg" title="ลบรูปภาพ" style="background: rgba(0, 0, 0, 0.75); color: #fc8181; border: 1px solid #fc8181; border-radius: 4px; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.65rem; padding: 0;">
+        <button type="button" class="img-btn delete-img-btn" data-id="${roomId}" item="${itemKey}" action="deleteImg" title="ลบรูปภาพ" style="background: rgba(0, 0, 0, 0.78); color: #fc8181; border: 1px solid #fc8181; border-radius: 4px; width: 21px; height: 21px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.62rem; padding: 0;">
           <i class="fa-solid fa-trash" style="pointer-events: none;"></i>
         </button>` : ''}
       </div>` : ''}
@@ -3637,6 +3661,8 @@ function initGlobalEvents() {
       updateRoomFieldInFirestore(roomId, { [`items.${itemKey}`]: roomsData[roomId].items[itemKey] });
     } else if (action === 'uploadImg') {
       handleImageUploadTrigger(roomId, itemKey);
+    } else if (action === 'annotateImg') {
+      handleAnnotateExistingImage(roomId, itemKey);
     }
   });
 
@@ -3702,7 +3728,7 @@ function initGlobalEvents() {
 }
 
 // -------------------------------------------------------------
-// 7. Full Screen Image Viewer (พร้อมปุ่มเลื่อนซ้าย-ขวา & สไลด์เปลี่ยนรูป)
+// 7. Full Screen Image Viewer (พร้อมปุ่มเลื่อนซ้าย-ขวา & สไลด์เปลี่ยนรูป & ขีดเขียนแก้ไข)
 // -------------------------------------------------------------
 function buildRoomGalleryForViewer(roomId, clickedItemKey, clickedUrl) {
   const room = roomId ? roomsData[roomId] : null;
@@ -3714,15 +3740,18 @@ function buildRoomGalleryForViewer(roomId, clickedItemKey, clickedUrl) {
       const rawUrl = itemData?.image || itemData?.imgUrl || '';
       if (!rawUrl) return;
 
-      let fId = '';
-      const match = rawUrl.match(/id=([a-zA-Z0-9_-]+)/) || rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      if (match && match[1]) fId = match[1];
+      let fId = itemData?.fileId || '';
+      if (!fId) {
+        const match = rawUrl.match(/id=([a-zA-Z0-9_-]+)/) || rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) fId = match[1];
+      }
 
       const viewUrl = fId
         ? `https://drive.google.com/thumbnail?id=${fId}&sz=w1600`
         : rawUrl;
 
       gallery.push({
+        roomId,
         itemKey: key,
         label: ITEM_LABELS[key] || key,
         roomName: formatRoomDisplayName(room.name || roomId),
@@ -3740,6 +3769,7 @@ function buildRoomGalleryForViewer(roomId, clickedItemKey, clickedUrl) {
     const match = clickedUrl.match(/id=([a-zA-Z0-9_-]+)/) || clickedUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
     if (match && match[1]) fId = match[1];
     gallery.push({
+      roomId: roomId || '',
       itemKey: clickedItemKey || '',
       label: ITEM_LABELS[clickedItemKey] || '',
       roomName: '',
@@ -3797,13 +3827,45 @@ function ensureImageViewerNavigationUI() {
   nextBtn.style.cssText = `${navBtnBaseStyle} right: 16px;`;
   nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right"></i>';
 
-  const captionBadge = document.createElement('div');
-  captionBadge.id = 'viewerCaptionBadge';
-  captionBadge.style.cssText = `
+  const bottomBar = document.createElement('div');
+  bottomBar.id = 'viewerBottomBar';
+  bottomBar.style.cssText = `
     position: absolute;
     bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    z-index: 20;
+    max-width: 92vw;
+  `;
+
+  const annotateViewerBtn = document.createElement('button');
+  annotateViewerBtn.type = 'button';
+  annotateViewerBtn.id = 'annotateViewerImgBtn';
+  annotateViewerBtn.style.cssText = `
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+  `;
+  annotateViewerBtn.innerHTML = '<i class="fa-solid fa-pen-nib"></i> ขีดเขียน / วงจุดบนรูปนี้';
+
+  const captionBadge = document.createElement('div');
+  captionBadge.id = 'viewerCaptionBadge';
+  captionBadge.style.cssText = `
     background: rgba(15, 23, 42, 0.78);
     color: #f8fafc;
     border: 1px solid rgba(255, 255, 255, 0.2);
@@ -3815,15 +3877,17 @@ function ensureImageViewerNavigationUI() {
     max-width: 90vw;
     overflow: hidden;
     text-overflow: ellipsis;
-    z-index: 20;
     backdrop-filter: blur(6px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     display: none;
   `;
 
+  bottomBar.appendChild(annotateViewerBtn);
+  bottomBar.appendChild(captionBadge);
+
   contentArea.appendChild(prevBtn);
   contentArea.appendChild(nextBtn);
-  contentArea.appendChild(captionBadge);
+  contentArea.appendChild(bottomBar);
 
   prevBtn.onclick = (e) => {
     e.stopPropagation();
@@ -3833,6 +3897,16 @@ function ensureImageViewerNavigationUI() {
   nextBtn.onclick = (e) => {
     e.stopPropagation();
     navigateImageViewer(1);
+  };
+
+  annotateViewerBtn.onclick = (e) => {
+    e.stopPropagation();
+    const slide = currentViewerGallery[currentViewerIndex];
+    if (!slide || !slide.roomId || !slide.itemKey) return;
+    const targetRoomId = slide.roomId;
+    const targetItemKey = slide.itemKey;
+    closeFullImageViewer();
+    handleAnnotateExistingImage(targetRoomId, targetItemKey);
   };
 
   let touchStartX = 0;
@@ -3891,10 +3965,23 @@ function renderActiveViewerSlide() {
   const prevBtn = document.getElementById('prevViewerImgBtn');
   const nextBtn = document.getElementById('nextViewerImgBtn');
   const captionBadge = document.getElementById('viewerCaptionBadge');
+  const annotateViewerBtn = document.getElementById('annotateViewerImgBtn');
 
   const hasMultiple = currentViewerGallery.length > 1;
   if (prevBtn) prevBtn.style.display = hasMultiple ? 'flex' : 'none';
   if (nextBtn) nextBtn.style.display = hasMultiple ? 'flex' : 'none';
+
+  const canAnnotateThis = Boolean(
+    slide.roomId &&
+    slide.itemKey &&
+    isInspectorLoggedIn &&
+    hasPermission('canInspectRooms') &&
+    !isDayCompleted &&
+    !isImpersonatingMode()
+  );
+  if (annotateViewerBtn) {
+    annotateViewerBtn.style.display = canAnnotateThis ? 'inline-flex' : 'none';
+  }
 
   if (captionBadge) {
     const parts = [];
@@ -3984,7 +4071,438 @@ async function downloadCurrentViewerImage() {
 }
 
 // -------------------------------------------------------------
-// 8. Google Drive Upload & Delete Pipeline
+// 8. Image Annotation / Markup Modal (วงจุดที่ผิด / ขีดเขียนบนภาพทั้งก่อนและหลังอัปโหลด)
+// -------------------------------------------------------------
+function initImageAnnotationUI() {
+  if (!imageAnnotateModal || !annotateCanvas) return;
+  annotateCtx = annotateCanvas.getContext('2d');
+
+  // เลือกเครื่องมือ (วาดอิสระ / วงกลม / ลูกศร)
+  const toolBtns = document.querySelectorAll('#annotateToolGroup .annotate-tool-btn');
+  toolBtns.forEach((btn) => {
+    btn.onclick = () => {
+      toolBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      annotateActiveTool = btn.getAttribute('data-tool') || 'pen';
+    };
+  });
+
+  // เลือกขนาดเส้น
+  const sizeBtns = document.querySelectorAll('#annotateSizeGroup .annotate-size-btn');
+  sizeBtns.forEach((btn) => {
+    btn.onclick = () => {
+      sizeBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      annotateActiveSize = parseInt(btn.getAttribute('data-size') || '6', 10);
+    };
+  });
+
+  // เลือกสีปากกา
+  const colorBtns = document.querySelectorAll('#annotateColorGroup .annotate-color-btn');
+  colorBtns.forEach((btn) => {
+    btn.onclick = () => {
+      colorBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      annotateActiveColor = btn.getAttribute('data-color') || '#ef4444';
+    };
+  });
+
+  // ย้อนกลับ 1 ขั้น
+  if (undoAnnotateBtn) {
+    undoAnnotateBtn.onclick = () => {
+      if (annotateStrokes.length === 0) return;
+      annotateStrokes.pop();
+      redrawAnnotateCanvas();
+    };
+  }
+
+  // ล้างเส้นทั้งหมด
+  if (clearAnnotateBtn) {
+    clearAnnotateBtn.onclick = () => {
+      if (annotateStrokes.length === 0) return;
+      annotateStrokes = [];
+      currentAnnotateStroke = null;
+      redrawAnnotateCanvas();
+    };
+  }
+
+  // ยกเลิกและปิดหน้าต่างขีดเขียน
+  if (cancelAnnotateBtn) {
+    cancelAnnotateBtn.onclick = () => {
+      closeImageAnnotateModal();
+    };
+  }
+
+  // ยืนยันบันทึกและอัปโหลดรูปขึ้น Google Drive
+  if (confirmAnnotateUploadBtn) {
+    confirmAnnotateUploadBtn.onclick = async () => {
+      if (!annotateCanvas || !annotateTargetRoomId || !annotateTargetItemKey) return;
+      const roomId = annotateTargetRoomId;
+      const itemKey = annotateTargetItemKey;
+      const finalDataUrl = annotateCanvas.toDataURL('image/jpeg', 0.72);
+      closeImageAnnotateModal();
+      await uploadAnnotatedImageToDrive(roomId, itemKey, finalDataUrl);
+    };
+  }
+
+  // แปลงพิกัดหน้าจอเป็นพิกัดบน Canvas จริง
+  const getCanvasPoint = (clientX, clientY) => {
+    const rect = annotateCanvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? (annotateCanvas.width / rect.width) : 1;
+    const scaleY = rect.height > 0 ? (annotateCanvas.height / rect.height) : 1;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  };
+
+  const handleDrawStart = (clientX, clientY) => {
+    if (!annotateBaseImage) return;
+    const pt = getCanvasPoint(clientX, clientY);
+    isAnnotateDrawing = true;
+
+    if (annotateActiveTool === 'pen') {
+      currentAnnotateStroke = {
+        tool: 'pen',
+        color: annotateActiveColor,
+        size: annotateActiveSize,
+        points: [pt]
+      };
+    } else {
+      currentAnnotateStroke = {
+        tool: annotateActiveTool,
+        color: annotateActiveColor,
+        size: annotateActiveSize,
+        startX: pt.x,
+        startY: pt.y,
+        endX: pt.x,
+        endY: pt.y
+      };
+    }
+    redrawAnnotateCanvas();
+  };
+
+  const handleDrawMove = (clientX, clientY) => {
+    if (!isAnnotateDrawing || !currentAnnotateStroke) return;
+    const pt = getCanvasPoint(clientX, clientY);
+
+    if (currentAnnotateStroke.tool === 'pen') {
+      currentAnnotateStroke.points.push(pt);
+    } else {
+      currentAnnotateStroke.endX = pt.x;
+      currentAnnotateStroke.endY = pt.y;
+    }
+    redrawAnnotateCanvas();
+  };
+
+  const handleDrawEnd = () => {
+    if (!isAnnotateDrawing) return;
+    isAnnotateDrawing = false;
+
+    if (currentAnnotateStroke) {
+      if (currentAnnotateStroke.tool === 'pen') {
+        if (currentAnnotateStroke.points.length > 0) {
+          annotateStrokes.push(currentAnnotateStroke);
+        }
+      } else {
+        const dist = Math.hypot(
+          currentAnnotateStroke.endX - currentAnnotateStroke.startX,
+          currentAnnotateStroke.endY - currentAnnotateStroke.startY
+        );
+        if (dist >= 4) {
+          annotateStrokes.push(currentAnnotateStroke);
+        }
+      }
+      currentAnnotateStroke = null;
+      redrawAnnotateCanvas();
+    }
+  };
+
+  // รองรับทั้งเมาส์และหน้าจอสัมผัส (Touch / Stylus)
+  annotateCanvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    handleDrawStart(e.clientX, e.clientY);
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isAnnotateDrawing) return;
+    handleDrawMove(e.clientX, e.clientY);
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (isAnnotateDrawing) handleDrawEnd();
+  });
+
+  annotateCanvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    handleDrawStart(touch.clientX, touch.clientY);
+  }, { passive: false });
+
+  annotateCanvas.addEventListener('touchmove', (e) => {
+    if (!isAnnotateDrawing || e.touches.length !== 1) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    handleDrawMove(touch.clientX, touch.clientY);
+  }, { passive: false });
+
+  annotateCanvas.addEventListener('touchend', (e) => {
+    if (isAnnotateDrawing) {
+      e.preventDefault();
+      handleDrawEnd();
+    }
+  }, { passive: false });
+
+  annotateCanvas.addEventListener('touchcancel', () => {
+    if (isAnnotateDrawing) handleDrawEnd();
+  });
+}
+
+// โหลดรูปภาพเดิมจาก Google Drive แบบไม่ติด CORS เพื่อให้นำมาขีดเขียนและ Export ใหม่ได้
+async function loadCleanImageDataUrlForAnnotation(rawUrl, fileId) {
+  if (rawUrl && rawUrl.startsWith('data:image/')) {
+    return rawUrl;
+  }
+
+  const candidateUrls = [];
+  if (fileId) {
+    candidateUrls.push(`https://lh3.googleusercontent.com/d/${fileId}=w1200`);
+    candidateUrls.push(`https://drive.google.com/thumbnail?id=${fileId}&sz=w1200`);
+  }
+  if (rawUrl) {
+    candidateUrls.push(rawUrl);
+  }
+
+  for (const url of candidateUrls) {
+    try {
+      const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+      if (!response.ok) continue;
+      const blob = await response.blob();
+      if (!blob || !blob.type.startsWith('image/')) continue;
+
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      if (dataUrl) return dataUrl;
+    } catch (err) {
+      // ลอง URL ถัดไป
+    }
+  }
+
+  // Fallback: ดึง Base64 ผ่าน Google Apps Script กรณีเบราว์เซอร์บล็อก CORS
+  if (fileId && GOOGLE_APPS_SCRIPT_URL) {
+    const res = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'getBase64',
+        fileId: fileId
+      })
+    });
+    const result = await res.json();
+    if (result.status === 'success' && result.base64) {
+      const mime = result.mimeType || 'image/jpeg';
+      return `data:${mime};base64,${result.base64}`;
+    }
+  }
+
+  throw new Error('ไม่สามารถโหลดรูปภาพเดิมเพื่อขีดเขียนได้');
+}
+
+async function handleAnnotateExistingImage(roomId, itemKey) {
+  if (isImpersonatingMode()) {
+    await showReadOnlyImpersonateAlert('ขีดเขียนแก้ไขรูปภาพ');
+    return;
+  }
+
+  if (!hasPermission('canInspectRooms')) {
+    await showSystemDialog({
+      title: 'ไม่มีสิทธิ์แก้ไขรูปภาพ',
+      message: 'คุณไม่มีสิทธิ์แก้ไขหรือขีดเขียนบนรูปภาพหลักฐาน กรุณาติดต่อผู้ดูแลระบบ',
+      type: 'warning'
+    });
+    return;
+  }
+
+  if (isDayCompleted) {
+    await showSystemDialog({
+      title: 'วันนี้บันทึกตรวจเสร็จสิ้นแล้ว',
+      message: 'ไม่สามารถแก้ไขข้อมูลได้ จนกว่าจะกดปุ่ม "ยกเลิกสถานะเสร็จสิ้น"',
+      type: 'lock'
+    });
+    return;
+  }
+
+  const itemData = roomsData[roomId]?.items?.[itemKey];
+  const rawUrl = itemData?.image || itemData?.imgUrl || '';
+  if (!rawUrl) return;
+
+  let fileId = itemData?.fileId || '';
+  if (!fileId) {
+    const match = rawUrl.match(/id=([a-zA-Z0-9_-]+)/) || rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (match && match[1]) fileId = match[1];
+  }
+
+  showLoading("กำลังโหลดรูปภาพเดิมเพื่อขีดเขียน...");
+
+  try {
+    const cleanDataUrl = await loadCleanImageDataUrlForAnnotation(rawUrl, fileId);
+    hideLoading();
+    openImageAnnotateModal(roomId, itemKey, cleanDataUrl);
+  } catch (err) {
+    hideLoading();
+    console.error("Load existing image for annotation error:", err);
+    await showSystemDialog({
+      title: 'โหลดรูปภาพเดิมไม่สำเร็จ',
+      message: 'ไม่สามารถดึงรูปภาพเดิมมาขีดเขียนได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต หรือใช้ปุ่มเปลี่ยนรูปภาพใหม่แทนครับ',
+      type: 'danger'
+    });
+  }
+}
+
+function openImageAnnotateModal(roomId, itemKey, imageDataUrl) {
+  if (!imageAnnotateModal || !annotateCanvas) {
+    uploadAnnotatedImageToDrive(roomId, itemKey, imageDataUrl);
+    return;
+  }
+
+  annotateTargetRoomId = roomId;
+  annotateTargetItemKey = itemKey;
+  annotateStrokes = [];
+  currentAnnotateStroke = null;
+  isAnnotateDrawing = false;
+
+  const img = new Image();
+  img.onload = () => {
+    annotateBaseImage = img;
+    annotateCanvas.width = img.width;
+    annotateCanvas.height = img.height;
+    redrawAnnotateCanvas();
+    imageAnnotateModal.classList.add('active');
+  };
+  img.onerror = () => {
+    uploadAnnotatedImageToDrive(roomId, itemKey, imageDataUrl);
+  };
+  img.src = imageDataUrl;
+}
+
+function closeImageAnnotateModal() {
+  if (imageAnnotateModal) {
+    imageAnnotateModal.classList.remove('active');
+  }
+  annotateBaseImage = null;
+  annotateStrokes = [];
+  currentAnnotateStroke = null;
+  isAnnotateDrawing = false;
+  annotateTargetRoomId = null;
+  annotateTargetItemKey = null;
+  if (annotateCanvas) {
+    annotateCanvas.width = 0;
+    annotateCanvas.height = 0;
+  }
+}
+
+function drawSingleAnnotateAction(ctx, action, widthScale) {
+  if (!ctx || !action) return;
+  const lineWidth = Math.max(2, action.size * widthScale);
+
+  ctx.save();
+  ctx.strokeStyle = action.color;
+  ctx.fillStyle = action.color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = Math.max(2, lineWidth * 0.4);
+
+  if (action.tool === 'pen') {
+    const pts = action.points || [];
+    if (pts.length === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0].x, pts[0].y, lineWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pts.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+    }
+  } else if (action.tool === 'circle') {
+    const cx = (action.startX + action.endX) / 2;
+    const cy = (action.startY + action.endY) / 2;
+    const rx = Math.abs(action.endX - action.startX) / 2;
+    const ry = Math.abs(action.endY - action.startY) / 2;
+    if (rx > 1 || ry > 1) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (action.tool === 'arrow') {
+    const dx = action.endX - action.startX;
+    const dy = action.endY - action.startY;
+    const len = Math.hypot(dx, dy);
+    if (len > 2) {
+      const angle = Math.atan2(dy, dx);
+      const headLen = Math.min(len * 0.45, Math.max(18 * widthScale, lineWidth * 3.4));
+      const headAngle = Math.PI / 6;
+
+      // เส้นก้านลูกศร
+      const shaftEndX = action.endX - headLen * 0.72 * Math.cos(angle);
+      const shaftEndY = action.endY - headLen * 0.72 * Math.sin(angle);
+      ctx.beginPath();
+      ctx.moveTo(action.startX, action.startY);
+      ctx.lineTo(shaftEndX, shaftEndY);
+      ctx.stroke();
+
+      // หัวลูกศรสามเหลี่ยม
+      ctx.beginPath();
+      ctx.moveTo(action.endX, action.endY);
+      ctx.lineTo(
+        action.endX - headLen * Math.cos(angle - headAngle),
+        action.endY - headLen * Math.sin(angle - headAngle)
+      );
+      ctx.lineTo(
+        action.endX - headLen * Math.cos(angle + headAngle),
+        action.endY - headLen * Math.sin(angle + headAngle)
+      );
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+function redrawAnnotateCanvas() {
+  if (!annotateCanvas || !annotateCtx || !annotateBaseImage) return;
+
+  annotateCtx.clearRect(0, 0, annotateCanvas.width, annotateCanvas.height);
+  annotateCtx.drawImage(annotateBaseImage, 0, 0, annotateCanvas.width, annotateCanvas.height);
+
+  const widthScale = Math.max(annotateCanvas.width, annotateCanvas.height) / 550;
+
+  annotateStrokes.forEach((action) => {
+    drawSingleAnnotateAction(annotateCtx, action, widthScale);
+  });
+
+  if (currentAnnotateStroke) {
+    drawSingleAnnotateAction(annotateCtx, currentAnnotateStroke, widthScale);
+  }
+
+  if (undoAnnotateBtn) {
+    undoAnnotateBtn.disabled = annotateStrokes.length === 0;
+  }
+}
+
+// -------------------------------------------------------------
+// 9. Google Drive Upload & Delete Pipeline
 // -------------------------------------------------------------
 async function handleImageUploadTrigger(roomId, itemKey) {
   if (isImpersonatingMode()) {
@@ -4028,88 +4546,107 @@ function openFileInput(useCamera) {
     const file = e.target.files[0];
     if (!file) return;
 
-    showLoading("กำลังบีบอัดและส่งรูปภาพขึ้น Google Drive...");
+    showLoading("กำลังเตรียมรูปภาพ...");
 
     try {
-      const compressedDataUrl = await compressImage(file, 800, 0.5);
-      const base64Data = compressedDataUrl.split(',')[1];
-      const dateKey = getDateKey(currentDate);
-      const folderName = getDriveFolderName(dateKey);
-
-      const safeRoomName = (roomsData[roomId]?.name || roomId).replace(/[\\/:*?"<>|]/g, '_');
-      const fileName = `${safeRoomName}_${itemKey}_${Date.now()}.jpg`;
-
-      const existingFileId = roomsData[roomId]?.items?.[itemKey]?.fileId;
-      if (existingFileId) {
-        try {
-          await fetch(GOOGLE_APPS_SCRIPT_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'delete',
-              fileId: existingFileId
-            })
-          });
-        } catch (delErr) {
-          console.warn("Old file cleanup skipped:", delErr);
-        }
-      }
-
-      const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'upload',
-          base64: base64Data,
-          fileName: fileName,
-          mimeType: 'image/jpeg',
-          folderName: folderName,
-          schoolId: SCHOOL_ID,
-          schoolName: SCHOOL_INFO.name || ''
-        })
-      });
-
-      const result = await response.json();
-
-      if (result.status === "success") {
-        if (!roomsData[roomId].items) roomsData[roomId].items = {};
-        if (!roomsData[roomId].items[itemKey]) roomsData[roomId].items[itemKey] = {};
-
-        const cleanImageUrl = result.fileId
-          ? `https://drive.google.com/thumbnail?id=${result.fileId}&sz=w800`
-          : result.imageUrl;
-
-        const now = new Date();
-        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} น.`;
-
-        roomsData[roomId].items[itemKey].image = cleanImageUrl;
-        roomsData[roomId].items[itemKey].imgUrl = cleanImageUrl;
-        roomsData[roomId].items[itemKey].fileId = result.fileId || null;
-        roomsData[roomId].items[itemKey].updatedBy = inspectorName;
-        roomsData[roomId].items[itemKey].updatedTime = timeStr;
-
-        if (VIOLATION_ITEM_KEYS.includes(itemKey)) {
-          violationOpenMap[roomId] = true;
-        }
-
-        renderRoomCards();
-        await updateRoomFieldInFirestore(roomId, { [`items.${itemKey}`]: roomsData[roomId].items[itemKey] });
-      } else {
-        throw new Error(result.message || "Upload failed");
-      }
+      const preparedDataUrl = await compressImage(file, 960, 0.85);
+      hideLoading();
+      openImageAnnotateModal(roomId, itemKey, preparedDataUrl);
     } catch (err) {
-      console.error("Upload Error:", err);
+      hideLoading();
+      console.error("Prepare Image Error:", err);
       await showSystemDialog({
-        title: 'อัปโหลดรูปภาพไม่สำเร็จ',
-        message: 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพไปยัง Google Drive กรุณาตรวจสอบสิทธิ์ Apps Script หรือการเชื่อมต่ออินเทอร์เน็ต',
+        title: 'เปิดรูปภาพไม่สำเร็จ',
+        message: 'ไม่สามารถโหลดไฟล์รูปภาพได้ กรุณาลองใหม่อีกครั้ง',
         type: 'danger'
       });
-    } finally {
-      hideLoading();
     }
   };
 
   fileInput.click();
+}
+
+async function uploadAnnotatedImageToDrive(roomId, itemKey, finalDataUrl) {
+  if (isImpersonatingMode()) return;
+
+  showLoading("กำลังอัปโหลดรูปภาพขึ้น Google Drive...");
+
+  try {
+    const base64Data = finalDataUrl.split(',')[1];
+    const dateKey = getDateKey(currentDate);
+    const folderName = getDriveFolderName(dateKey);
+
+    const safeRoomName = (roomsData[roomId]?.name || roomId).replace(/[\\/:*?"<>|]/g, '_');
+    const fileName = `${safeRoomName}_${itemKey}_${Date.now()}.jpg`;
+
+    const existingFileId = roomsData[roomId]?.items?.[itemKey]?.fileId;
+    if (existingFileId) {
+      try {
+        await fetch(GOOGLE_APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'delete',
+            fileId: existingFileId
+          })
+        });
+      } catch (delErr) {
+        console.warn("Old file cleanup skipped:", delErr);
+      }
+    }
+
+    const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'upload',
+        base64: base64Data,
+        fileName: fileName,
+        mimeType: 'image/jpeg',
+        folderName: folderName,
+        schoolId: SCHOOL_ID,
+        schoolName: SCHOOL_INFO.name || ''
+      })
+    });
+
+    const result = await response.json();
+
+    if (result.status === "success") {
+      if (!roomsData[roomId].items) roomsData[roomId].items = {};
+      if (!roomsData[roomId].items[itemKey]) roomsData[roomId].items[itemKey] = {};
+
+      const cleanImageUrl = result.fileId
+        ? `https://drive.google.com/thumbnail?id=${result.fileId}&sz=w800`
+        : result.imageUrl;
+
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} น.`;
+
+      roomsData[roomId].items[itemKey].image = cleanImageUrl;
+      roomsData[roomId].items[itemKey].imgUrl = cleanImageUrl;
+      roomsData[roomId].items[itemKey].fileId = result.fileId || null;
+      roomsData[roomId].items[itemKey].updatedBy = inspectorName;
+      roomsData[roomId].items[itemKey].updatedTime = timeStr;
+
+      if (VIOLATION_ITEM_KEYS.includes(itemKey)) {
+        violationOpenMap[roomId] = true;
+      }
+
+      renderRoomCards();
+      await updateRoomFieldInFirestore(roomId, { [`items.${itemKey}`]: roomsData[roomId].items[itemKey] });
+    } else {
+      throw new Error(result.message || "Upload failed");
+    }
+  } catch (err) {
+    console.error("Upload Error:", err);
+    await showSystemDialog({
+      title: 'อัปโหลดรูปภาพไม่สำเร็จ',
+      message: 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพไปยัง Google Drive กรุณาตรวจสอบสิทธิ์ Apps Script หรือการเชื่อมต่ออินเทอร์เน็ต',
+      type: 'danger'
+    });
+  } finally {
+    hideLoading();
+  }
 }
 
 async function handleDeleteImage(roomId, itemKey) {
@@ -4175,7 +4712,7 @@ async function handleDeleteImage(roomId, itemKey) {
 }
 
 // -------------------------------------------------------------
-// 9. Backup & Restore Data (เฉพาะผู้ดูแลระบบ Admin)
+// 10. Backup & Restore Data (เฉพาะผู้ดูแลระบบ Admin)
 // -------------------------------------------------------------
 async function exportDayBackup() {
   if (currentUserRole !== 'admin' || isImpersonatingMode()) {

@@ -4,7 +4,7 @@ import {
   onAuthStateChanged, signOut 
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { 
-  collection, onSnapshot, doc, updateDoc, getDoc, setDoc, serverTimestamp 
+  collection, onSnapshot, doc, updateDoc, getDoc, getDocs, setDoc, arrayUnion, arrayRemove, serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 // -------------------------------------------------------------
@@ -18,9 +18,17 @@ let realAdminData = null;
 let unsubscribeUserDoc = null;
 let unsubscribeAnnouncements = null;
 let missingDocTimer = null;
+
+// ส่วนที่ 1: หมายเลขห้องที่ดูแล (เช่น 421)
 let settingsAssignedRooms = [];
 let hasNoAssignedRooms = false;
 let allAvailableRooms = [];
+
+// ส่วนที่ 2: ห้องเรียนที่อยู่หรือดูแล (เช่น HIT-2/1 จาก intern_class_rooms)
+let settingsManagedClassRooms = [];
+let initialLoadedClassRooms = [];
+let allAvailableClassRooms = [];
+
 let loadedServicesMap = {};
 
 // ============================================================================
@@ -422,6 +430,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const profileTitleSelect = document.getElementById('profileTitleSelect');
   const profileNameInput = document.getElementById('profileNameInput');
+  const profileOwnClassInput = document.getElementById('profileOwnClassInput');
+  const ownClassQuickContainer = document.getElementById('ownClassQuickContainer');
   const saveProfileNameBtn = document.getElementById('saveProfileNameBtn');
   const nameSettingContainer = document.getElementById('nameSettingContainer');
 
@@ -429,6 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const settingsAddRoomBtn = document.getElementById('settingsAddRoomBtn');
   const settingsRoomChips = document.getElementById('settingsRoomChips');
   const availableRoomChipsContainer = document.getElementById('availableRoomChipsContainer');
+  const settingsClassRoomsContainer = document.getElementById('settingsClassRoomsContainer');
 
   const loginTriggerBtn = document.getElementById('loginTriggerBtn');
   const userStatusText = document.getElementById('userStatusText');
@@ -711,7 +722,93 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // -------------------------------------------------------------
-  // 3. Room Management & Settings Logic
+  // 3A. Own Class Management ("ชั้นเรียนของตัวเอง")
+  // -------------------------------------------------------------
+  function renderOwnClassQuickButtons() {
+    if (!ownClassQuickContainer) return;
+
+    const readOnly = isImpersonatingMode();
+    const currentOwnClass = (profileOwnClassInput?.value || '').trim();
+    const isNoneSelected = !currentOwnClass;
+
+    const noneBtnHtml = `
+      <button type="button" id="noOwnClassQuickBtn" ${readOnly ? 'disabled' : ''} style="
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        cursor: ${readOnly ? 'not-allowed' : 'pointer'};
+        opacity: ${readOnly ? '0.65' : '1'};
+        transition: all 0.2s;
+        border: 1px solid ${isNoneSelected ? 'var(--primary-color, #319795)' : 'var(--modal-border)'};
+        background: ${isNoneSelected ? 'var(--primary-color, #319795)' : 'var(--modal-bg)'};
+        color: ${isNoneSelected ? '#fff' : 'var(--modal-text)'};
+        font-weight: ${isNoneSelected ? '600' : 'normal'};
+        margin: 2px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      ">
+        ${isNoneSelected ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-ban"></i>'} ไม่มีชั้นเรียน / ไม่ระบุ
+      </button>
+    `;
+
+    const classButtonsHtml = allAvailableClassRooms.map(cr => {
+      const isSelected = currentOwnClass === cr.name;
+      return `
+        <button type="button" class="quick-own-class-btn" data-own-class="${escapeHtml(cr.name)}" ${readOnly ? 'disabled' : ''} style="
+          padding: 5px 12px;
+          border-radius: 20px;
+          font-size: 0.8rem;
+          cursor: ${readOnly ? 'not-allowed' : 'pointer'};
+          opacity: ${readOnly ? '0.65' : '1'};
+          transition: all 0.2s;
+          border: 1px solid ${isSelected ? 'var(--primary-color, #319795)' : 'var(--modal-border)'};
+          background: ${isSelected ? 'var(--primary-color, #319795)' : 'var(--modal-bg)'};
+          color: ${isSelected ? '#fff' : 'var(--modal-text)'};
+          font-weight: ${isSelected ? '600' : 'normal'};
+          margin: 2px;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        ">
+          ${isSelected ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-graduation-cap" style="opacity: 0.75;"></i>'}${escapeHtml(cr.name)}
+        </button>
+      `;
+    }).join('');
+
+    ownClassQuickContainer.innerHTML = noneBtnHtml + classButtonsHtml;
+
+    if (!readOnly) {
+      const noneBtn = document.getElementById('noOwnClassQuickBtn');
+      if (noneBtn) {
+        noneBtn.onclick = () => {
+          if (blockImpersonationWrite("แก้ไขชั้นเรียนของตัวเอง")) return;
+          if (profileOwnClassInput) profileOwnClassInput.value = '';
+          renderOwnClassQuickButtons();
+        };
+      }
+
+      ownClassQuickContainer.querySelectorAll('.quick-own-class-btn').forEach(btn => {
+        btn.onclick = () => {
+          if (blockImpersonationWrite("แก้ไขชั้นเรียนของตัวเอง")) return;
+          const crName = btn.getAttribute('data-own-class') || '';
+          if (profileOwnClassInput) {
+            profileOwnClassInput.value = profileOwnClassInput.value.trim() === crName ? '' : crName;
+          }
+          renderOwnClassQuickButtons();
+        };
+      });
+    }
+  }
+
+  if (profileOwnClassInput) {
+    profileOwnClassInput.addEventListener('input', () => {
+      renderOwnClassQuickButtons();
+    });
+  }
+
+  // -------------------------------------------------------------
+  // 3B. Room Management ("หมายเลขห้องที่ดูแล" เช่น 421)
   // -------------------------------------------------------------
   function renderSettingsRoomChips() {
     if (!settingsRoomChips) return;
@@ -721,15 +818,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (settingsAssignedRooms.length === 0) {
       hasNoAssignedRooms = true;
       settingsRoomChips.innerHTML = `
-        <div class="room-chip no-room-chip" style="background: rgba(148, 163, 184, 0.14); color: var(--modal-text); border: 1px solid rgba(148, 163, 184, 0.35); padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 7px; font-weight: 500; margin: 2px;">
+        <div class="room-chip no-room-chip" style="background: rgba(148, 163, 184, 0.14); color: var(--modal-text); border: 1px solid rgba(148, 163, 184, 0.35); padding: 5px 12px; border-radius: 20px; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin: 2px;">
           <i class="fa-solid fa-ban" style="color: var(--nav-icon);"></i>
-          <span>ไม่มีห้องที่ต้องรับผิดชอบ</span>
+          <span>ไม่มีหมายเลขห้องที่ดูแล</span>
         </div>
       `;
     } else {
       hasNoAssignedRooms = false;
       settingsRoomChips.innerHTML = settingsAssignedRooms.map((room, index) => `
-        <div class="room-chip" style="background: var(--primary-color, #319795); color: #fff; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin: 2px;">
+        <div class="room-chip" style="background: var(--primary-color, #319795); color: #fff; padding: 5px 12px; border-radius: 20px; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin: 2px;">
           <span>${escapeHtml(formatRoomDisplayName(room))}</span>
           ${readOnly ? '' : `<i class="fa-solid fa-xmark remove-room-btn" data-index="${index}" style="cursor: pointer; color: #feebc8;"></i>`}
         </div>
@@ -738,7 +835,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!readOnly) {
         settingsRoomChips.querySelectorAll('.remove-room-btn').forEach(btn => {
           btn.onclick = (e) => {
-            if (blockImpersonationWrite("ลบห้องที่รับผิดชอบ")) return;
+            if (blockImpersonationWrite("ลบหมายเลขห้องที่ดูแล")) return;
             const index = parseInt(e.target.getAttribute('data-index'), 10);
             settingsAssignedRooms.splice(index, 1);
             if (settingsAssignedRooms.length === 0) {
@@ -762,14 +859,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let html = `
       <button type="button" id="noAssignedRoomsQuickBtn" ${readOnly ? 'disabled' : ''} style="
-        padding: 6px 14px;
+        padding: 5px 12px;
         border-radius: 20px;
-        font-size: 0.82rem;
+        font-size: 0.8rem;
         cursor: ${readOnly ? 'not-allowed' : 'pointer'};
         opacity: ${readOnly ? '0.65' : '1'};
         transition: all 0.2s;
         border: 1px solid ${isNoRoomActive ? 'var(--primary-color, #319795)' : 'var(--modal-border)'};
-        background: ${isNoRoomActive ? 'var(--primary-color, #319795)' : 'var(--modal-list-bg)'};
+        background: ${isNoRoomActive ? 'var(--primary-color, #319795)' : 'var(--modal-bg)'};
         color: ${isNoRoomActive ? '#fff' : 'var(--modal-text)'};
         font-weight: ${isNoRoomActive ? '600' : 'normal'};
         margin: 2px;
@@ -777,12 +874,12 @@ document.addEventListener('DOMContentLoaded', () => {
         align-items: center;
         gap: 5px;
       ">
-        ${isNoRoomActive ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-ban"></i>'} ไม่มีห้องที่ต้องรับผิดชอบ
+        ${isNoRoomActive ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-ban"></i>'} ไม่มีหมายเลขห้อง
       </button>
     `;
 
     if (allAvailableRooms.length === 0) {
-      html += '<span style="font-size: 0.8rem; color: var(--nav-icon); display: block; width: 100%; margin-top: 4px;">ยังไม่มีรายการห้องในระบบ สามารถพิมพ์เลขห้องด้านบนแล้วกดเพิ่มได้เลย</span>';
+      html += '<span style="font-size: 0.78rem; color: var(--nav-icon); display: block; width: 100%; margin-top: 4px;">ยังไม่มีรายการหมายเลขห้องในระบบ สามารถพิมพ์เลขห้องด้านบนแล้วกดเพิ่มได้เลย</span>';
     } else {
       allAvailableRooms.forEach(roomNum => {
         const displayName = formatRoomDisplayName(roomNum);
@@ -790,14 +887,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         html += `
           <button type="button" class="quick-room-btn ${isSelected ? 'selected' : ''}" data-room="${escapeHtml(roomNum)}" ${readOnly ? 'disabled' : ''} style="
-            padding: 6px 12px;
+            padding: 5px 12px;
             border-radius: 20px;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             cursor: ${readOnly ? 'not-allowed' : 'pointer'};
             opacity: ${readOnly ? '0.65' : '1'};
             transition: all 0.2s;
             border: 1px solid ${isSelected ? 'var(--primary-color, #319795)' : 'var(--modal-border)'};
-            background: ${isSelected ? 'var(--primary-color, #319795)' : 'var(--modal-list-bg)'};
+            background: ${isSelected ? 'var(--primary-color, #319795)' : 'var(--modal-bg)'};
             color: ${isSelected ? '#fff' : 'var(--modal-text)'};
             font-weight: ${isSelected ? '600' : 'normal'};
             margin: 2px;
@@ -814,7 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const noRoomBtn = document.getElementById('noAssignedRoomsQuickBtn');
       if (noRoomBtn) {
         noRoomBtn.onclick = () => {
-          if (blockImpersonationWrite("แก้ไขห้องที่รับผิดชอบ")) return;
+          if (blockImpersonationWrite("แก้ไขหมายเลขห้องที่ดูแล")) return;
           hasNoAssignedRooms = true;
           settingsAssignedRooms = [];
           renderSettingsRoomChips();
@@ -823,7 +920,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       availableRoomChipsContainer.querySelectorAll('.quick-room-btn').forEach(btn => {
         btn.onclick = () => {
-          if (blockImpersonationWrite("แก้ไขห้องที่รับผิดชอบ")) return;
+          if (blockImpersonationWrite("แก้ไขหมายเลขห้องที่ดูแล")) return;
           const roomNum = btn.getAttribute('data-room');
           const index = settingsAssignedRooms.indexOf(roomNum);
 
@@ -844,32 +941,48 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function fetchAvailableRoomsList() {
+    const collected = new Set();
+
     try {
       const templateDoc = await getDoc(doc(db, "settings", "room_template"));
       if (templateDoc.exists() && templateDoc.data().rooms) {
-        const roomsObj = templateDoc.data().rooms;
-        const extractedRooms = Object.values(roomsObj).map(r => {
-          const rawName = r.name || '';
-          return rawName.replace(/^ห้อง\s*/g, '').trim();
-        }).filter(Boolean);
-
-        allAvailableRooms = Array.from(new Set(extractedRooms)).sort((a, b) => {
-          const numA = parseInt(a.match(/\d+/)?.[0] || '0', 10);
-          const numB = parseInt(b.match(/\d+/)?.[0] || '0', 10);
-          return numA - numB;
-        });
-      } else {
-        allAvailableRooms = [];
+        const rawRooms = templateDoc.data().rooms;
+        if (Array.isArray(rawRooms)) {
+          rawRooms.forEach(r => {
+            const rawName = typeof r === 'string' ? r : (r?.name || r?.roomName || '');
+            const clean = String(rawName).replace(/^ห้อง\s*/g, '').trim();
+            if (clean) collected.add(clean);
+          });
+        } else if (typeof rawRooms === 'object') {
+          Object.entries(rawRooms).forEach(([key, r]) => {
+            const rawName = typeof r === 'string' ? r : (r?.name || r?.roomName || key || '');
+            const clean = String(rawName).replace(/^ห้อง\s*/g, '').trim();
+            if (clean) collected.add(clean);
+          });
+        }
       }
-    } catch (err) {
-      allAvailableRooms = [];
-    } finally {
-      renderAvailableRoomQuickSelect();
-    }
+    } catch (_) {}
+
+    try {
+      const roomsSnap = await getDocs(collection(db, "rooms"));
+      roomsSnap.forEach(d => {
+        const data = d.data() || {};
+        const clean = String(data.name || data.roomName || d.id || '').replace(/^ห้อง\s*/g, '').trim();
+        if (clean) collected.add(clean);
+      });
+    } catch (_) {}
+
+    allAvailableRooms = Array.from(collected).sort((a, b) => {
+      const numA = parseInt(a.match(/\d+/)?.[0] || '0', 10);
+      const numB = parseInt(b.match(/\d+/)?.[0] || '0', 10);
+      return numA !== numB ? numA - numB : a.localeCompare(b, 'th');
+    });
+
+    renderAvailableRoomQuickSelect();
   }
 
   async function addSettingsRoom() {
-    if (blockImpersonationWrite("เพิ่มห้องที่รับผิดชอบ")) return;
+    if (blockImpersonationWrite("เพิ่มหมายเลขห้องที่ดูแล")) return;
     if (!settingsRoomInput) return;
     const roomVal = settingsRoomInput.value.trim().replace(/^ห้อง\s*/g, '');
     if (!roomVal) {
@@ -897,17 +1010,192 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // -------------------------------------------------------------
+  // 3C. Managed Class Rooms ("ห้องเรียนที่อยู่หรือดูแล" เช่น HIT-2/1 จาก intern_class_rooms)
+  // -------------------------------------------------------------
+  function renderSettingsClassRoomsButtons() {
+    if (!settingsClassRoomsContainer) return;
+
+    const readOnly = isImpersonatingMode();
+    const isNoClassRoomSelected = settingsManagedClassRooms.length === 0;
+
+    const noClassRoomBtnHtml = `
+      <button type="button" id="noManagedClassRoomQuickBtn" ${readOnly ? 'disabled' : ''} style="
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        cursor: ${readOnly ? 'not-allowed' : 'pointer'};
+        opacity: ${readOnly ? '0.65' : '1'};
+        transition: all 0.2s;
+        border: 1px solid ${isNoClassRoomSelected ? 'var(--primary-color, #319795)' : 'var(--modal-border)'};
+        background: ${isNoClassRoomSelected ? 'var(--primary-color, #319795)' : 'var(--modal-bg)'};
+        color: ${isNoClassRoomSelected ? '#fff' : 'var(--modal-text)'};
+        font-weight: ${isNoClassRoomSelected ? '600' : 'normal'};
+        margin: 2px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      ">
+        ${isNoClassRoomSelected ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-ban"></i>'} ไม่มีห้องเรียนที่อยู่หรือดูแล
+      </button>
+    `;
+
+    const classRoomButtonsHtml = allAvailableClassRooms.map(cr => {
+      const isSelected = settingsManagedClassRooms.includes(cr.name);
+      return `
+        <button type="button" class="quick-classroom-btn" data-cr-name="${escapeHtml(cr.name)}" ${readOnly ? 'disabled' : ''} style="
+          padding: 5px 12px;
+          border-radius: 20px;
+          font-size: 0.8rem;
+          cursor: ${readOnly ? 'not-allowed' : 'pointer'};
+          opacity: ${readOnly ? '0.65' : '1'};
+          transition: all 0.2s;
+          border: 1px solid ${isSelected ? 'var(--primary-color, #319795)' : 'var(--modal-border)'};
+          background: ${isSelected ? 'var(--primary-color, #319795)' : 'var(--modal-bg)'};
+          color: ${isSelected ? '#fff' : 'var(--modal-text)'};
+          font-weight: ${isSelected ? '600' : 'normal'};
+          margin: 2px;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        ">
+          ${isSelected ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-door-open" style="opacity: 0.75;"></i>'}${escapeHtml(cr.name)}
+        </button>
+      `;
+    }).join('');
+
+    if (allAvailableClassRooms.length === 0 && settingsManagedClassRooms.length === 0) {
+      settingsClassRoomsContainer.innerHTML = `${noClassRoomBtnHtml}<span style="font-size: 0.78rem; color: var(--nav-icon); align-self: center; margin-left: 4px;">(ยังไม่มีรายการห้องเรียนในระบบ)</span>`;
+    } else {
+      settingsClassRoomsContainer.innerHTML = noClassRoomBtnHtml + classRoomButtonsHtml;
+    }
+
+    if (!readOnly) {
+      const noCrBtn = document.getElementById('noManagedClassRoomQuickBtn');
+      if (noCrBtn) {
+        noCrBtn.onclick = () => {
+          if (blockImpersonationWrite("แก้ไขห้องเรียนที่อยู่หรือดูแล")) return;
+          settingsManagedClassRooms = [];
+          renderSettingsClassRoomsButtons();
+        };
+      }
+
+      settingsClassRoomsContainer.querySelectorAll('.quick-classroom-btn').forEach(btn => {
+        btn.onclick = () => {
+          if (blockImpersonationWrite("แก้ไขห้องเรียนที่อยู่หรือดูแล")) return;
+          const crName = btn.getAttribute('data-cr-name');
+          const idx = settingsManagedClassRooms.indexOf(crName);
+          if (idx > -1) {
+            settingsManagedClassRooms.splice(idx, 1);
+          } else {
+            settingsManagedClassRooms.push(crName);
+          }
+          renderSettingsClassRoomsButtons();
+        };
+      });
+    }
+  }
+
+  async function fetchAvailableClassRoomsList() {
+    const classRoomsMap = new Map();
+
+    try {
+      const internRoomsSnap = await getDocs(collection(db, "intern_class_rooms"));
+      internRoomsSnap.forEach(d => {
+        const data = d.data() || {};
+        const cleanName = String(data.name || data.roomName || '').trim();
+        if (cleanName && !classRoomsMap.has(cleanName)) {
+          classRoomsMap.set(cleanName, {
+            id: d.id,
+            name: cleanName,
+            department: String(data.department || '').trim(),
+            advisorUids: Array.isArray(data.advisorUids) ? data.advisorUids : []
+          });
+        }
+      });
+    } catch (err) {
+      console.warn("Could not load intern_class_rooms:", err.message);
+    }
+
+    settingsManagedClassRooms.forEach(crName => {
+      if (crName && !classRoomsMap.has(crName)) {
+        classRoomsMap.set(crName, { id: '', name: crName, department: '', advisorUids: [] });
+      }
+    });
+
+    allAvailableClassRooms = Array.from(classRoomsMap.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, 'th', { numeric: true })
+    );
+
+    renderOwnClassQuickButtons();
+    renderSettingsClassRoomsButtons();
+  }
+
+  async function syncSettingsClassRoomsToFirestore(uid, oldDisplayName, newDisplayName, selectedClassRoomNames = []) {
+    if (!uid) return;
+
+    if (allAvailableClassRooms.length === 0) {
+      await fetchAvailableClassRoomsList();
+    }
+
+    const selectedSet = new Set(selectedClassRoomNames);
+
+    for (const cr of allAvailableClassRooms) {
+      if (!cr.id) continue;
+
+      const isNowSelected = selectedSet.has(cr.name);
+      const wasPreviouslyLinked =
+        initialLoadedClassRooms.includes(cr.name) ||
+        (Array.isArray(cr.advisorUids) && cr.advisorUids.includes(uid));
+
+      try {
+        const docRef = doc(db, "intern_class_rooms", cr.id);
+        if (isNowSelected) {
+          if (oldDisplayName && oldDisplayName !== newDisplayName) {
+            await updateDoc(docRef, {
+              advisorNames: arrayRemove(oldDisplayName)
+            }).catch(() => {});
+          }
+          const payload = {
+            advisorUids: arrayUnion(uid),
+            updatedAt: serverTimestamp()
+          };
+          if (newDisplayName) {
+            payload.advisorNames = arrayUnion(newDisplayName);
+          }
+          await updateDoc(docRef, payload);
+        } else if (wasPreviouslyLinked) {
+          const namesToRemove = [newDisplayName, oldDisplayName].filter(Boolean);
+          const payload = {
+            advisorUids: arrayRemove(uid),
+            updatedAt: serverTimestamp()
+          };
+          if (namesToRemove.length > 0) {
+            payload.advisorNames = arrayRemove(...namesToRemove);
+          }
+          await updateDoc(docRef, payload);
+        }
+      } catch (err) {
+        console.warn(`Sync intern_class_rooms (${cr.name}) warning:`, err.message);
+      }
+    }
+  }
+
+  // -------------------------------------------------------------
   // 4. Firebase Authentication Listener (รองรับโหมดสวมสิทธิ์แบบ View-Only)
   // -------------------------------------------------------------
   function applyUserSnapshotToLocalState(userData) {
+    const ownClassStr = String(userData.ownClass || userData.classRoom || '').trim();
     const roomArray = Array.isArray(userData.assignedRooms) ? userData.assignedRooms : [];
+    const classRoomArray = Array.isArray(userData.managedClassRooms) ? userData.managedClassRooms : [];
     const isApprovedBool = userData.isApproved === true || userData.role === 'admin';
 
     localStorage.setItem('isInspectorLoggedIn', 'true');
     localStorage.setItem('inspectorName', userData.name || 'ผู้ตรวจสอบ');
     localStorage.setItem('userRole', userData.role || 'inspector');
     localStorage.setItem('isApproved', isApprovedBool ? 'true' : 'false');
+    localStorage.setItem('ownClass', ownClassStr);
     localStorage.setItem('assignedRooms', JSON.stringify(roomArray));
+    localStorage.setItem('managedClassRooms', JSON.stringify(classRoomArray));
     localStorage.setItem('userPermissions', JSON.stringify(userData.permissions || {}));
     if (Array.isArray(userData.allowedServices)) {
       localStorage.setItem('allowedServices', JSON.stringify(userData.allowedServices));
@@ -917,7 +1205,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     settingsAssignedRooms = [...roomArray];
     hasNoAssignedRooms = roomArray.length === 0;
+    settingsManagedClassRooms = [...classRoomArray];
+    initialLoadedClassRooms = [...classRoomArray];
+
     renderSettingsRoomChips();
+    renderSettingsClassRoomsButtons();
     updateAuthStatusUI();
     updateServiceCardsVisualState();
     listenToAnnouncements();
@@ -934,8 +1226,12 @@ document.addEventListener('DOMContentLoaded', () => {
           if (backup.username) localStorage.setItem('username', backup.username);
           if (backup.userRole) localStorage.setItem('userRole', backup.userRole);
           if (backup.isApproved !== undefined) localStorage.setItem('isApproved', String(backup.isApproved));
+          if (backup.ownClass !== undefined) localStorage.setItem('ownClass', String(backup.ownClass || ''));
           if (backup.assignedRooms !== undefined) {
             localStorage.setItem('assignedRooms', typeof backup.assignedRooms === 'string' ? backup.assignedRooms : JSON.stringify(backup.assignedRooms));
+          }
+          if (backup.managedClassRooms !== undefined) {
+            localStorage.setItem('managedClassRooms', typeof backup.managedClassRooms === 'string' ? backup.managedClassRooms : JSON.stringify(backup.managedClassRooms));
           }
           if (backup.userPermissions !== undefined) {
             localStorage.setItem('userPermissions', typeof backup.userPermissions === 'string' ? backup.userPermissions : JSON.stringify(backup.userPermissions));
@@ -961,7 +1257,9 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem('inspectorName', adminProfile.name || 'ผู้ดูแลระบบ');
       localStorage.setItem('userRole', adminProfile.role || 'admin');
       localStorage.setItem('isApproved', 'true');
+      localStorage.setItem('ownClass', String(adminProfile.ownClass || adminProfile.classRoom || '').trim());
       localStorage.setItem('assignedRooms', JSON.stringify(Array.isArray(adminProfile.assignedRooms) ? adminProfile.assignedRooms : []));
+      localStorage.setItem('managedClassRooms', JSON.stringify(Array.isArray(adminProfile.managedClassRooms) ? adminProfile.managedClassRooms : []));
       localStorage.setItem('userPermissions', JSON.stringify(adminProfile.permissions || {}));
       if (Array.isArray(adminProfile.allowedServices)) {
         localStorage.setItem('allowedServices', JSON.stringify(adminProfile.allowedServices));
@@ -1110,8 +1408,14 @@ document.addEventListener('DOMContentLoaded', () => {
               } catch {
                 settingsAssignedRooms = [];
               }
+              try {
+                settingsManagedClassRooms = JSON.parse(localStorage.getItem('managedClassRooms') || '[]');
+              } catch {
+                settingsManagedClassRooms = [];
+              }
               hasNoAssignedRooms = settingsAssignedRooms.length === 0;
               renderSettingsRoomChips();
+              renderSettingsClassRoomsButtons();
               updateAuthStatusUI();
               updateServiceCardsVisualState();
               listenToAnnouncements();
@@ -1176,12 +1480,17 @@ document.addEventListener('DOMContentLoaded', () => {
       setGuestLocalStorage();
       localStorage.removeItem('inspectorName');
       localStorage.removeItem('username');
+      localStorage.removeItem('ownClass');
       localStorage.removeItem('assignedRooms');
+      localStorage.removeItem('managedClassRooms');
       localStorage.removeItem('userPermissions');
       localStorage.removeItem('allowedServices');
       settingsAssignedRooms = [];
       hasNoAssignedRooms = true;
+      settingsManagedClassRooms = [];
+      initialLoadedClassRooms = [];
       renderSettingsRoomChips();
+      renderSettingsClassRoomsButtons();
 
       updateAuthStatusUI();
       updateServiceCardsVisualState();
@@ -1204,9 +1513,13 @@ document.addEventListener('DOMContentLoaded', () => {
     setGuestLocalStorage();
     localStorage.removeItem('inspectorName');
     localStorage.removeItem('username');
+    localStorage.removeItem('ownClass');
     localStorage.removeItem('assignedRooms');
+    localStorage.removeItem('managedClassRooms');
     settingsAssignedRooms = [];
     hasNoAssignedRooms = true;
+    settingsManagedClassRooms = [];
+    initialLoadedClassRooms = [];
 
     try {
       await signOut(auth);
@@ -1224,10 +1537,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const fullName = localStorage.getItem('inspectorName') || localStorage.getItem('username') || 'ผู้ตรวจสอบ';
     const userRole = localStorage.getItem('userRole') || 'guest';
     const isApproved = localStorage.getItem('isApproved') === 'true';
+    const savedOwnClass = localStorage.getItem('ownClass') || '';
     const impersonating = isImpersonatingMode();
 
     if (settingsBtn) {
       settingsBtn.style.display = 'inline-flex';
+    }
+
+    if (profileOwnClassInput) {
+      profileOwnClassInput.value = savedOwnClass;
+      profileOwnClassInput.disabled = impersonating;
+      renderOwnClassQuickButtons();
     }
 
     try {
@@ -1236,6 +1556,14 @@ document.addEventListener('DOMContentLoaded', () => {
         settingsAssignedRooms = [...savedRooms];
         hasNoAssignedRooms = savedRooms.length === 0;
         renderSettingsRoomChips();
+      }
+    } catch(e) {}
+
+    try {
+      const savedClassRooms = JSON.parse(localStorage.getItem('managedClassRooms') || '[]');
+      if (Array.isArray(savedClassRooms)) {
+        settingsManagedClassRooms = [...savedClassRooms];
+        renderSettingsClassRoomsButtons();
       }
     } catch(e) {}
 
@@ -1302,7 +1630,7 @@ document.addEventListener('DOMContentLoaded', () => {
         saveProfileNameBtn.style.opacity = impersonating ? '0.5' : '1';
         saveProfileNameBtn.innerHTML = impersonating
           ? '<i class="fa-solid fa-lock"></i> โหมดดูสิทธิ์ (ห้ามบันทึกทับบัญชีนี้)'
-          : '<i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัวและห้อง';
+          : '<i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัว';
       }
 
       if (nameSettingContainer) nameSettingContainer.style.display = 'flex';
@@ -1326,6 +1654,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const selectedTitle = profileTitleSelect ? profileTitleSelect.value : '';
     const enteredName = profileNameInput ? profileNameInput.value.trim() : '';
+    const ownClassVal = profileOwnClassInput ? profileOwnClassInput.value.trim() : '';
 
     if (!enteredName) {
       await popupAlert('กรุณากรอกชื่อ-นามสกุลในหน้าตั้งค่าก่อนบันทึกครับ', 'ข้อมูลไม่ครบถ้วน', 'warning');
@@ -1333,14 +1662,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return false;
     }
 
-    if (settingsAssignedRooms.length === 0 && !hasNoAssignedRooms) {
-      await popupAlert('กรุณากรอกหมายเลขห้อง เลือกห้องที่มีในระบบ หรือเลือก "ไม่มีห้องที่ต้องรับผิดชอบ" ก่อนบันทึกครับ', 'ยังไม่ได้เลือกห้องเรียน', 'warning');
-      if (settingsRoomInput) settingsRoomInput.focus();
-      return false;
-    }
-
+    const oldDisplayName = localStorage.getItem('inspectorName') || '';
     const fullDisplayName = `${selectedTitle}${enteredName}`;
     const roomsToSave = hasNoAssignedRooms ? [] : [...settingsAssignedRooms];
+    const classRoomsToSave = [...settingsManagedClassRooms];
 
     try {
       if (saveProfileNameBtn) {
@@ -1349,22 +1674,50 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       localStorage.setItem('inspectorName', fullDisplayName);
+      localStorage.setItem('ownClass', ownClassVal);
       localStorage.setItem('assignedRooms', JSON.stringify(roomsToSave));
+      localStorage.setItem('managedClassRooms', JSON.stringify(classRoomsToSave));
 
       if (currentUser) {
         const userDocRef = doc(db, "users", currentUser.uid);
         await updateDoc(userDocRef, {
           name: fullDisplayName,
-          assignedRooms: roomsToSave
+          ownClass: ownClassVal,
+          assignedRooms: roomsToSave,
+          managedClassRooms: classRoomsToSave
         });
+
+        await syncSettingsClassRoomsToFirestore(
+          currentUser.uid,
+          oldDisplayName,
+          fullDisplayName,
+          classRoomsToSave
+        );
+
+        initialLoadedClassRooms = [...classRoomsToSave];
       }
 
+      window.dispatchEvent(new CustomEvent('appProfileUpdated', {
+        detail: {
+          name: fullDisplayName,
+          ownClass: ownClassVal,
+          assignedRooms: roomsToSave,
+          managedClassRooms: classRoomsToSave
+        }
+      }));
+
       updateAuthStatusUI();
+
+      const ownClassText = ownClassVal || 'ไม่ได้ระบุ';
       const roomsText = roomsToSave.length > 0
         ? roomsToSave.map(r => formatRoomDisplayName(r)).join(', ')
-        : 'ไม่มีห้องที่ต้องรับผิดชอบ';
+        : 'ไม่มีหมายเลขห้องที่ดูแล';
+      const classRoomsText = classRoomsToSave.length > 0
+        ? classRoomsToSave.join(', ')
+        : 'ไม่มีห้องเรียนที่อยู่หรือดูแล';
+
       await popupAlert(
-        `ชื่อผู้ใช้: ${fullDisplayName}\nห้องที่ดูแล: ${roomsText}`,
+        `ชื่อผู้ใช้: ${fullDisplayName}\nชั้นเรียนของตัวเอง: ${ownClassText}\nหมายเลขห้องที่ดูแล: ${roomsText}\nห้องเรียนที่อยู่หรือดูแล: ${classRoomsText}`,
         'บันทึกข้อมูลตั้งค่าสำเร็จ!',
         'success'
       );
@@ -1376,7 +1729,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       if (saveProfileNameBtn && !isImpersonatingMode()) {
         saveProfileNameBtn.disabled = false;
-        saveProfileNameBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัวและห้อง';
+        saveProfileNameBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัว';
       }
     }
   }
@@ -1412,11 +1765,15 @@ document.addEventListener('DOMContentLoaded', () => {
           setGuestLocalStorage();
           localStorage.removeItem('inspectorName');
           localStorage.removeItem('username');
+          localStorage.removeItem('ownClass');
           localStorage.removeItem('assignedRooms');
+          localStorage.removeItem('managedClassRooms');
           localStorage.removeItem('userPermissions');
           localStorage.removeItem('allowedServices');
           settingsAssignedRooms = [];
           hasNoAssignedRooms = true;
+          settingsManagedClassRooms = [];
+          initialLoadedClassRooms = [];
 
           try {
             await signOut(auth);
@@ -1468,7 +1825,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'appPrimaryColor' || e.key === 'primaryColor') {
       if (e.newValue) applyPrimaryColor(e.newValue);
     }
-    if (e.key === 'isInspectorLoggedIn' || e.key === 'userRole' || e.key === 'inspectorName' || e.key === 'assignedRooms' || e.key === 'isImpersonating' || e.key === 'allowedServices') {
+    if (['isInspectorLoggedIn', 'userRole', 'inspectorName', 'ownClass', 'assignedRooms', 'managedClassRooms', 'isImpersonating', 'allowedServices'].includes(e.key)) {
       updateAuthStatusUI();
       updateServiceCardsVisualState();
       listenToAnnouncements();
@@ -1479,6 +1836,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e) e.preventDefault();
     if (settingsModal) {
       fetchAvailableRoomsList();
+      fetchAvailableClassRoomsList();
       settingsModal.classList.add('active'); 
       settingsModal.style.display = 'flex';
     }

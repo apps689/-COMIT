@@ -3067,6 +3067,646 @@ function initAuthObserver() {
     }
   });
 }
+// --- Bulk Select & Bulk Delete System (เลือกลบหลายรายการพร้อมกัน) ---
+let activeDetailProfId = '';
+let pendingBulkDeleteScope = '';
+let pendingBulkDeleteItems = [];
+
+const bulkSelectState = {
+  roster: { isSelecting: false, selected: new Map() },
+  dailyLogs: { isSelecting: false, selected: new Map() },
+  myLeaves: { isSelecting: false, selected: new Map() },
+  myLogs: { isSelecting: false, selected: new Map() },
+  classRooms: { isSelecting: false, selected: new Map() },
+  locations: { isSelecting: false, selected: new Map() },
+  internDetail: { isSelecting: false, selected: new Map() },
+  manageLeaves: { isSelecting: false, selected: new Map() },
+  holidays: { isSelecting: false, selected: new Map() }
+};
+
+const BULK_SCOPE_CONFIG = {
+  roster: {
+    categoryLabel: 'รายชื่อนักศึกษาฝึกงาน',
+    containerId: 'internRosterGroupedContainer',
+    supervisorOnly: true,
+    extractItems(container) {
+      const items = [];
+      container.querySelectorAll('.room-group-box').forEach(box => {
+        const table = box.querySelector('table.data-table');
+        if (!table) return;
+        const headRow = table.querySelector('thead tr');
+        if (headRow && !headRow.querySelector('.bulk-th-col')) {
+          const th = document.createElement('th');
+          th.className = 'bulk-th-col';
+          th.style.cssText = 'width: 38px; text-align: center;';
+          th.textContent = 'เลือก';
+          headRow.prepend(th);
+        }
+        table.querySelectorAll('tbody tr').forEach(tr => {
+          const profId = tr.querySelector('[data-view-intern-id]')?.getAttribute('data-view-intern-id');
+          if (!profId) return;
+          const prof = internProfiles.find(p => p.id === profId);
+          const label = prof
+            ? `${prof.studentCode ? `[${prof.studentCode}] ` : ''}${prof.fullName}${prof.classRoom ? ` (ห้อง ${prof.classRoom})` : ''}`
+            : `นักศึกษารหัสอ้างอิง ${profId}`;
+          items.push({ rowEl: tr, isTableRow: true, collection: 'intern_profiles', id: profId, label });
+        });
+      });
+      return items;
+    }
+  },
+  dailyLogs: {
+    categoryLabel: 'รายการลงเวลา / การลาประจำวัน',
+    containerId: 'dailyCheckinListContainer',
+    supervisorOnly: true,
+    extractItems(container) {
+      const items = [];
+      container.querySelectorAll(':scope > .modal-sub-box').forEach(card => {
+        const logId = card.querySelector('[data-del-log-id]')?.getAttribute('data-del-log-id');
+        if (logId) {
+          const log = allCheckinLogs.find(l => l.id === logId);
+          const label = log
+            ? `[ลงเวลา] ${log.internName}${log.classRoom ? ` (${log.classRoom})` : ''} — ${formatThaiDateKey(log.dateKey)} เวลาเข้า ${formatTimeFromMs(log.checkInTimeMs)}`
+            : `รายการลงเวลา (${logId})`;
+          items.push({ rowEl: card, collection: 'intern_checkin_logs', id: logId, label });
+          return;
+        }
+        const lvId = card.querySelector('[data-del-leave-id]')?.getAttribute('data-del-leave-id');
+        if (lvId) {
+          const lv = allLeaveRequests.find(item => item.id === lvId);
+          const label = lv
+            ? `[การลา] ${lv.internName}${lv.classRoom ? ` (${lv.classRoom})` : ''} — ${lv.leaveType} (${formatThaiDateKey(lv.startDateKey)} - ${formatThaiDateKey(lv.endDateKey)})`
+            : `รายการแจ้งลา (${lvId})`;
+          items.push({ rowEl: card, collection: 'intern_leave_requests', id: lvId, label });
+        }
+      });
+      return items;
+    }
+  },
+  myLeaves: {
+    categoryLabel: 'คำขอลาฝึกงานของฉัน',
+    containerId: 'myOwnLeaveRequestsContainer',
+    supervisorOnly: false,
+    extractItems(container) {
+      const myLeaves = getMyLeaveRequests();
+      const canAll = hasSupervisorManageAccess();
+      const items = [];
+      container.querySelectorAll(':scope > .modal-sub-box').forEach((card, idx) => {
+        const lv = myLeaves[idx];
+        if (!lv) return;
+        if (!canAll && !isLeaveStatusPending(lv.status)) return;
+        const label = `${lv.leaveType} — ${formatThaiDateKey(lv.startDateKey)} ถึง ${formatThaiDateKey(lv.endDateKey)} (${lv.reason || '-'})`;
+        items.push({ rowEl: card, collection: 'intern_leave_requests', id: lv.id, label });
+      });
+      return items;
+    }
+  },
+  myLogs: {
+    categoryLabel: 'ประวัติการลงเวลาของฉัน',
+    containerId: 'myOwnCheckinLogsContainer',
+    supervisorOnly: true,
+    extractItems(container) {
+      const monthFilter = getVal('filterMyHistoryMonthInput').trim();
+      const statusFilter = getVal('filterMyHistoryStatusSelect', 'ALL');
+      const filteredLogs = getMyCheckinLogs().filter(l =>
+        (!monthFilter || (l.dateKey || '').startsWith(monthFilter)) &&
+        (statusFilter !== 'ONTIME' || !l.isLate) &&
+        (statusFilter !== 'LATE' || l.isLate) &&
+        (statusFilter !== 'NO_OUT' || !l.checkOutTimeMs)
+      );
+      const items = [];
+      container.querySelectorAll(':scope > .modal-sub-box').forEach((card, idx) => {
+        const log = filteredLogs[idx];
+        if (!log) return;
+        const label = `วันที่ ${formatThaiDateKey(log.dateKey)} — เข้า ${formatTimeFromMs(log.checkInTimeMs)}${log.checkOutTimeMs ? ` / ออก ${formatTimeFromMs(log.checkOutTimeMs)}` : ''}`;
+        items.push({ rowEl: card, collection: 'intern_checkin_logs', id: log.id, label });
+      });
+      return items;
+    }
+  },
+  classRooms: {
+    categoryLabel: 'รายชื่อห้องเรียน',
+    containerId: 'classRoomsListContainer',
+    supervisorOnly: true,
+    extractItems(container) {
+      const items = [];
+      container.querySelectorAll(':scope > .modal-sub-box').forEach(card => {
+        const crId = card.querySelector('[data-edit-cr-id]')?.getAttribute('data-edit-cr-id');
+        if (!crId) return;
+        const cr = internClassRooms.find(c => c.id === crId);
+        const label = cr ? `ห้องเรียน ${cr.name}${cr.department ? ` (${cr.department})` : ''}` : `ห้องเรียน (${crId})`;
+        items.push({ rowEl: card, collection: 'intern_class_rooms', id: crId, label });
+      });
+      return items;
+    }
+  },
+  locations: {
+    categoryLabel: 'สถานที่ฝึกงาน (GPS)',
+    containerId: 'locationsListContainer',
+    supervisorOnly: true,
+    extractItems(container) {
+      const items = [];
+      container.querySelectorAll(':scope > .modal-sub-box').forEach(card => {
+        const locId = card.querySelector('[data-edit-loc-id]')?.getAttribute('data-edit-loc-id');
+        if (!locId) return;
+        const loc = internLocations.find(l => l.id === locId);
+        const label = loc ? `สถานที่ฝึกงาน: ${loc.name}` : `สถานที่ฝึกงาน (${locId})`;
+        items.push({ rowEl: card, collection: 'intern_locations', id: locId, label });
+      });
+      return items;
+    }
+  },
+  internDetail: {
+    categoryLabel: 'ประวัติการลงเวลาและการลารายบุคคล',
+    containerId: 'internDetailModalBody',
+    supervisorOnly: true,
+    extractItems(container) {
+      const items = [];
+      container.querySelectorAll('.modal-sub-box').forEach(card => {
+        const lvId = card.querySelector('[data-del-leave-id]')?.getAttribute('data-del-leave-id');
+        if (lvId) {
+          const lv = allLeaveRequests.find(item => item.id === lvId);
+          const label = lv
+            ? `[การลา] ${lv.leaveType} — ${formatThaiDateKey(lv.startDateKey)} ถึง ${formatThaiDateKey(lv.endDateKey)}`
+            : `รายการแจ้งลา (${lvId})`;
+          items.push({ rowEl: card, collection: 'intern_leave_requests', id: lvId, label });
+          return;
+        }
+        const logId = card.querySelector('[data-del-log-id]')?.getAttribute('data-del-log-id');
+        if (logId) {
+          const log = allCheckinLogs.find(l => l.id === logId);
+          const label = log
+            ? `[ลงเวลา] วันที่ ${formatThaiDateKey(log.dateKey)} — เข้า ${formatTimeFromMs(log.checkInTimeMs)}${log.checkOutTimeMs ? ` / ออก ${formatTimeFromMs(log.checkOutTimeMs)}` : ''}`
+            : `รายการลงเวลา (${logId})`;
+          items.push({ rowEl: card, collection: 'intern_checkin_logs', id: logId, label });
+        }
+      });
+      return items;
+    }
+  },
+  manageLeaves: {
+    categoryLabel: 'รายการแจ้งลาฝึกงาน',
+    containerId: 'manageLeavesListContainer',
+    supervisorOnly: true,
+    extractItems(container) {
+      const items = [];
+      container.querySelectorAll(':scope > .modal-sub-box').forEach(card => {
+        const lvId = card.querySelector('[data-del-leave-id]')?.getAttribute('data-del-leave-id');
+        if (!lvId) return;
+        const lv = allLeaveRequests.find(item => item.id === lvId);
+        const label = lv
+          ? `${lv.internName}${lv.classRoom ? ` (${lv.classRoom})` : ''} — ${lv.leaveType} (${formatThaiDateKey(lv.startDateKey)} - ${formatThaiDateKey(lv.endDateKey)})`
+          : `รายการแจ้งลา (${lvId})`;
+        items.push({ rowEl: card, collection: 'intern_leave_requests', id: lvId, label });
+      });
+      return items;
+    }
+  },
+  holidays: {
+    categoryLabel: 'วันหยุดราชการในปฏิทินระบบ',
+    containerId: 'publicHolidaysListContainer',
+    supervisorOnly: true,
+    extractItems(container) {
+      const items = [];
+      container.querySelectorAll(':scope > .modal-sub-box').forEach(card => {
+        const hId = card.querySelector('[data-del-holiday-id]')?.getAttribute('data-del-holiday-id');
+        if (!hId) return;
+        const h = publicHolidays.find(item => item.id === hId);
+        const label = h ? `${formatThaiDateKey(h.dateKey)} — ${h.name} (${h.type || 'วันหยุดราชการ'})` : `วันหยุด (${hId})`;
+        items.push({ rowEl: card, collection: 'intern_public_holidays', id: hId, label });
+      });
+      return items;
+    }
+  }
+};
+
+function syncBulkSupervisorBarsVisibility() {
+  const canSup = hasSupervisorManageAccess();
+  document.querySelectorAll('.supervisor-bulk-only').forEach(bar => {
+    bar.style.display = canSup ? 'flex' : 'none';
+  });
+  if (!canSup) {
+    Object.keys(BULK_SCOPE_CONFIG).forEach(scope => {
+      if (BULK_SCOPE_CONFIG[scope].supervisorOnly && bulkSelectState[scope]?.isSelecting) {
+        exitBulkSelectionMode(scope);
+      }
+    });
+  }
+}
+
+function updateBulkActionBarUI(scope) {
+  const bar = document.querySelector(`.bulk-action-bar[data-bulk-scope="${scope}"]`);
+  const st = bulkSelectState[scope];
+  if (!bar || !st) return;
+
+  const leftBox = bar.querySelector('.bulk-bar-left');
+  const controlsBox = bar.querySelector('.bulk-selection-controls');
+  const countBadge = bar.querySelector('.bulk-selected-count');
+  const deleteBtn = bar.querySelector('.bulk-delete-trigger-btn');
+  const deleteBtnCount = bar.querySelector('.bulk-delete-btn-count');
+  const selectedSize = st.selected.size;
+
+  bar.classList.toggle('is-selecting', st.isSelecting);
+  if (leftBox) leftBox.style.display = st.isSelecting ? 'none' : 'flex';
+  if (controlsBox) controlsBox.style.display = st.isSelecting ? 'flex' : 'none';
+  if (countBadge) countBadge.textContent = `เลือกแล้ว ${selectedSize} รายการ`;
+  if (deleteBtnCount) deleteBtnCount.textContent = String(selectedSize);
+  if (deleteBtn) deleteBtn.disabled = selectedSize === 0;
+}
+
+function syncBulkCheckboxesForScope(scope) {
+  const cfg = BULK_SCOPE_CONFIG[scope];
+  const st = bulkSelectState[scope];
+  if (!cfg || !st) return;
+
+  const container = $(cfg.containerId);
+  if (!container) return;
+
+  // ล้าง checkbox เดิมก่อนเรนเดอร์ใหม่ตามสถานะปัจจุบัน
+  container.querySelectorAll('.bulk-th-col, .bulk-td-col, .bulk-item-checkbox').forEach(el => el.remove());
+  container.querySelectorAll('.bulk-selected-item').forEach(el => el.classList.remove('bulk-selected-item'));
+
+  if (!st.isSelecting) {
+    updateBulkActionBarUI(scope);
+    return;
+  }
+
+  const items = cfg.extractItems(container);
+  const validKeys = new Set();
+
+  items.forEach(item => {
+    const key = `${item.collection}::${item.id}`;
+    validKeys.add(key);
+    const isChecked = st.selected.has(key);
+    if (isChecked) {
+      st.selected.set(key, { collection: item.collection, id: item.id, label: item.label });
+    }
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'bulk-item-checkbox';
+    cb.checked = isChecked;
+    cb.setAttribute('data-bulk-scope', scope);
+    cb.setAttribute('data-bulk-key', key);
+    cb.setAttribute('data-bulk-collection', item.collection);
+    cb.setAttribute('data-bulk-id', item.id);
+    cb.setAttribute('data-bulk-label', item.label);
+    cb.title = 'เลือกรายการนี้';
+
+    item.rowEl.classList.toggle('bulk-selected-item', isChecked);
+
+    if (item.isTableRow) {
+      const td = document.createElement('td');
+      td.className = 'bulk-td-col';
+      td.style.cssText = 'text-align: center; vertical-align: middle;';
+      td.appendChild(cb);
+      item.rowEl.prepend(td);
+    } else {
+      cb.style.marginTop = '3px';
+      item.rowEl.prepend(cb);
+    }
+  });
+
+  // ลบรายการที่ไม่อยู่ในหน้าจอปัจจุบันออกจากรายการที่เลือก
+  for (const existingKey of Array.from(st.selected.keys())) {
+    if (!validKeys.has(existingKey)) st.selected.delete(existingKey);
+  }
+
+  updateBulkActionBarUI(scope);
+}
+
+function exitBulkSelectionMode(scope) {
+  const st = bulkSelectState[scope];
+  if (!st) return;
+  st.isSelecting = false;
+  st.selected.clear();
+  syncBulkCheckboxesForScope(scope);
+}
+
+function exitAllBulkSelectionModes() {
+  Object.keys(BULK_SCOPE_CONFIG).forEach(scope => {
+    if (bulkSelectState[scope]?.isSelecting) exitBulkSelectionMode(scope);
+  });
+}
+
+async function enterBulkSelectionMode(scope) {
+  const cfg = BULK_SCOPE_CONFIG[scope];
+  const st = bulkSelectState[scope];
+  if (!cfg || !st) return;
+
+  if (await blockIfImpersonating('เลือกลบข้อมูลหลายรายการ')) return;
+
+  if (cfg.supervisorOnly) {
+    if (!canManageInterns()) return;
+  } else if (localStorage.getItem('isInspectorLoggedIn') !== 'true') {
+    await showSystemDialog({ title: 'กรุณาเข้าสู่ระบบ', message: 'กรุณาเข้าสู่ระบบก่อนจัดการรายการครับ', type: 'warning' });
+    return;
+  }
+
+  const container = $(cfg.containerId);
+  const availableItems = container ? cfg.extractItems(container) : [];
+  if (!availableItems.length) {
+    await showSystemDialog({
+      title: 'ไม่มีรายการให้เลือก',
+      message: 'ยังไม่มีรายการที่สามารถเลือกลบได้ในขณะนี้',
+      type: 'info'
+    });
+    return;
+  }
+
+  st.isSelecting = true;
+  st.selected.clear();
+  syncBulkCheckboxesForScope(scope);
+}
+
+function selectAllInBulkScope(scope) {
+  const cfg = BULK_SCOPE_CONFIG[scope];
+  const st = bulkSelectState[scope];
+  if (!cfg || !st || !st.isSelecting) return;
+
+  const container = $(cfg.containerId);
+  if (!container) return;
+
+  container.querySelectorAll('.bulk-item-checkbox').forEach(cb => {
+    const key = cb.getAttribute('data-bulk-key');
+    const collectionName = cb.getAttribute('data-bulk-collection');
+    const id = cb.getAttribute('data-bulk-id');
+    const label = cb.getAttribute('data-bulk-label') || id;
+    if (key && collectionName && id) {
+      st.selected.set(key, { collection: collectionName, id, label });
+      cb.checked = true;
+      cb.closest('tr, .modal-sub-box')?.classList.add('bulk-selected-item');
+    }
+  });
+  updateBulkActionBarUI(scope);
+}
+
+function deselectAllInBulkScope(scope) {
+  const cfg = BULK_SCOPE_CONFIG[scope];
+  const st = bulkSelectState[scope];
+  if (!cfg || !st) return;
+
+  st.selected.clear();
+  const container = $(cfg.containerId);
+  container?.querySelectorAll('.bulk-item-checkbox').forEach(cb => {
+    cb.checked = false;
+    cb.closest('tr, .modal-sub-box')?.classList.remove('bulk-selected-item');
+  });
+  updateBulkActionBarUI(scope);
+}
+
+function syncBulkConfirmButtonState() {
+  const verifyChk = $('bulkDeleteVerifyCheckbox');
+  const verifyInp = $('bulkDeleteVerifyInput');
+  const confirmBtn = $('confirmBulkDeleteBtn');
+  if (!confirmBtn) return;
+
+  const isVerified = Boolean(verifyChk?.checked) && (verifyInp?.value || '').trim() === 'ลบ' && pendingBulkDeleteItems.length > 0;
+  confirmBtn.disabled = !isVerified;
+}
+
+function closeBulkDeleteConfirmModal() {
+  pendingBulkDeleteScope = '';
+  pendingBulkDeleteItems = [];
+  setShow('bulkDeleteConfirmModal', 'none');
+}
+
+async function openBulkDeleteConfirmModal(scope) {
+  if (await blockIfImpersonating('ลบข้อมูลหลายรายการ')) return;
+  const cfg = BULK_SCOPE_CONFIG[scope];
+  const st = bulkSelectState[scope];
+  if (!cfg || !st || st.selected.size === 0) return;
+
+  pendingBulkDeleteScope = scope;
+  pendingBulkDeleteItems = Array.from(st.selected.values());
+
+  setTxt('bulkDeleteCategoryLabel', cfg.categoryLabel);
+  setTxt('bulkDeleteTotalCountBadge', String(pendingBulkDeleteItems.length));
+  setHtml(
+    'bulkDeleteItemsPreviewList',
+    pendingBulkDeleteItems
+      .map((item, idx) => `<div class="bulk-preview-item"><strong>${idx + 1}.</strong><span>${escapeHtml(item.label)}</span></div>`)
+      .join('')
+  );
+
+  const verifyChk = $('bulkDeleteVerifyCheckbox');
+  const verifyInp = $('bulkDeleteVerifyInput');
+  const confirmBtn = $('confirmBulkDeleteBtn');
+  if (verifyChk) verifyChk.checked = false;
+  if (verifyInp) verifyInp.value = '';
+  if (confirmBtn) {
+    confirmBtn.disabled = true;
+    confirmBtn.innerHTML = `<i class="fa-solid fa-trash-can"></i> ยืนยันลบข้อมูลทั้งหมด`;
+  }
+
+  setShow('bulkDeleteConfirmModal', 'flex');
+  setTimeout(() => verifyChk?.focus(), 60);
+}
+
+async function executeBulkDeleteConfirmed() {
+  if (await blockIfImpersonating('ลบข้อมูลหลายรายการ')) return;
+  if (!pendingBulkDeleteScope || !pendingBulkDeleteItems.length) return;
+
+  const verifyChk = $('bulkDeleteVerifyCheckbox');
+  const verifyInp = $('bulkDeleteVerifyInput');
+  if (!verifyChk?.checked || (verifyInp?.value || '').trim() !== 'ลบ') return;
+
+  const scope = pendingBulkDeleteScope;
+  const itemsToDelete = [...pendingBulkDeleteItems];
+  const confirmBtn = $('confirmBulkDeleteBtn');
+  const cancelBtn = $('cancelBulkDeleteModalBtn');
+
+  if (confirmBtn) {
+    confirmBtn.disabled = true;
+    confirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> กำลังลบข้อมูล (${itemsToDelete.length})...`;
+  }
+  if (cancelBtn) cancelBtn.disabled = true;
+
+  let deletedCount = 0;
+  let failedCount = 0;
+  const deletedIds = new Set();
+
+  for (const item of itemsToDelete) {
+    try {
+      await deleteDoc(doc(db, item.collection, item.id));
+      deletedCount++;
+      deletedIds.add(item.id);
+    } catch (err) {
+      console.error('Bulk delete error:', item, err);
+      failedCount++;
+    }
+  }
+
+  if (cancelBtn) cancelBtn.disabled = false;
+
+  if (scope === 'classRooms' && editingClassRoomId && deletedIds.has(editingClassRoomId)) {
+    populateClassRoomForm(null);
+  }
+  if (scope === 'locations' && editingLocationId && deletedIds.has(editingLocationId)) {
+    populateLocationForm(null);
+  }
+
+  closeBulkDeleteConfirmModal();
+  exitBulkSelectionMode(scope);
+
+  if (scope === 'internDetail' && $('internDetailModal')?.style.display === 'flex' && activeDetailProfId) {
+    if (internProfiles.some(p => p.id === activeDetailProfId)) {
+      openInternDetailModal(activeDetailProfId);
+    } else {
+      setShow('internDetailModal', 'none');
+    }
+  }
+
+  if (failedCount === 0) {
+    await showSystemDialog({
+      title: 'ลบข้อมูลสำเร็จ',
+      message: `ลบข้อมูลทั้งหมด ${deletedCount} รายการเรียบร้อยแล้ว`,
+      type: 'success'
+    });
+  } else {
+    await showSystemDialog({
+      title: 'ลบข้อมูลเสร็จสิ้นบางส่วน',
+      message: `ลบสำเร็จ ${deletedCount} รายการ และไม่สำเร็จ ${failedCount} รายการ`,
+      type: 'warning'
+    });
+  }
+}
+
+function initBulkSelectAndDelete() {
+  syncBulkSupervisorBarsVisibility();
+
+  // จัดการปุ่มควบคุมแถบ Bulk Action Bar ทั้ง 9 จุด
+  document.addEventListener('click', async (e) => {
+    const viewInternBtn = e.target.closest('[data-view-intern-id]');
+    if (viewInternBtn) {
+      activeDetailProfId = viewInternBtn.getAttribute('data-view-intern-id') || '';
+    }
+
+    const toggleBtn = e.target.closest('[data-bulk-toggle]');
+    if (toggleBtn) {
+      e.preventDefault();
+      await enterBulkSelectionMode(toggleBtn.getAttribute('data-bulk-toggle'));
+      return;
+    }
+
+    const selectAllBtn = e.target.closest('[data-bulk-select-all]');
+    if (selectAllBtn) {
+      e.preventDefault();
+      selectAllInBulkScope(selectAllBtn.getAttribute('data-bulk-select-all'));
+      return;
+    }
+
+    const deselectAllBtn = e.target.closest('[data-bulk-deselect-all]');
+    if (deselectAllBtn) {
+      e.preventDefault();
+      deselectAllInBulkScope(deselectAllBtn.getAttribute('data-bulk-deselect-all'));
+      return;
+    }
+
+    const deleteTriggerBtn = e.target.closest('[data-bulk-delete]');
+    if (deleteTriggerBtn) {
+      e.preventDefault();
+      await openBulkDeleteConfirmModal(deleteTriggerBtn.getAttribute('data-bulk-delete'));
+      return;
+    }
+
+    const cancelBtn = e.target.closest('[data-bulk-cancel]');
+    if (cancelBtn) {
+      e.preventDefault();
+      exitBulkSelectionMode(cancelBtn.getAttribute('data-bulk-cancel'));
+      return;
+    }
+
+    // คลิกที่ตัวการ์ดหรือแถวระหว่างอยู่ในโหมดเลือก เพื่อติ๊กเลือกได้สะดวกขึ้น
+    const targetCardOrRow = e.target.closest('tr, .modal-sub-box');
+    if (targetCardOrRow && !e.target.closest('button, a, input, select, textarea, label')) {
+      const cb = targetCardOrRow.querySelector(':scope > .bulk-item-checkbox, :scope > .bulk-td-col > .bulk-item-checkbox');
+      if (cb) {
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+  });
+
+  // ติ๊กเลือก / ยกเลิกเลือกรายการแต่ละแถว
+  document.addEventListener('change', (e) => {
+    const cb = e.target.closest('.bulk-item-checkbox');
+    if (!cb) return;
+
+    const scope = cb.getAttribute('data-bulk-scope');
+    const key = cb.getAttribute('data-bulk-key');
+    const collectionName = cb.getAttribute('data-bulk-collection');
+    const id = cb.getAttribute('data-bulk-id');
+    const label = cb.getAttribute('data-bulk-label') || id;
+    const st = bulkSelectState[scope];
+    if (!st || !key) return;
+
+    if (cb.checked) {
+      st.selected.set(key, { collection: collectionName, id, label });
+    } else {
+      st.selected.delete(key);
+    }
+    cb.closest('tr, .modal-sub-box')?.classList.toggle('bulk-selected-item', cb.checked);
+    updateBulkActionBarUI(scope);
+  });
+
+  // เฝ้าดูการเรนเดอร์ข้อมูลใหม่ของทุก Container เพื่อคงสถานะ Checkbox อัตโนมัติ
+  Object.entries(BULK_SCOPE_CONFIG).forEach(([scope, cfg]) => {
+    const container = $(cfg.containerId);
+    if (!container) return;
+    let isSyncing = false;
+    const observer = new MutationObserver(() => {
+      if (isSyncing) return;
+      isSyncing = true;
+      try {
+        syncBulkCheckboxesForScope(scope);
+      } finally {
+        isSyncing = false;
+      }
+    });
+    observer.observe(container, { childList: true });
+  });
+
+  // เฝ้าดูสิทธิ์แสดงแถบปุ่มบนเมนูเพื่อซิงค์การแสดงผลแถบเลือกลบของแอดมิน/ครูที่ปรึกษา
+  const watchPermBtn = $('openAddInternModalBtn');
+  if (watchPermBtn) {
+    new MutationObserver(syncBulkSupervisorBarsVisibility).observe(watchPermBtn, {
+      attributes: true,
+      attributeFilter: ['style']
+    });
+  }
+
+  // รีเซ็ตโหมดเลือกเมื่อสลับแท็บหลัก
+  document.querySelectorAll('#mainTabsBar .tab-btn').forEach(btn => {
+    btn.addEventListener('click', exitAllBulkSelectionModes);
+  });
+
+  // รีเซ็ตโหมดเลือกเมื่อปิด Modal ต่างๆ
+  [
+    'closeManageClassRoomsModalX', 'closeManageClassRoomsModalBtn',
+    'closeManageLocationsModalX', 'closeManageLocationsModalBtn',
+    'closeInternDetailModalX', 'closeInternDetailModalBtn',
+    'closeManageLeavesModalX', 'closeManageLeavesModalBtn',
+    'closeManageHolidaysModalX', 'closeManageHolidaysModalBtn'
+  ].forEach(id => $(id)?.addEventListener('click', exitAllBulkSelectionModes));
+
+  // Event ของหน้าต่างยืนยันการลบหลายรายการ (#bulkDeleteConfirmModal)
+  ['closeBulkDeleteModalX', 'cancelBulkDeleteModalBtn'].forEach(id => {
+    $(id)?.addEventListener('click', closeBulkDeleteConfirmModal);
+  });
+  $('bulkDeleteConfirmModal')?.addEventListener('click', (e) => {
+    if (e.target === $('bulkDeleteConfirmModal')) closeBulkDeleteConfirmModal();
+  });
+  $('bulkDeleteVerifyCheckbox')?.addEventListener('change', syncBulkConfirmButtonState);
+  $('bulkDeleteVerifyInput')?.addEventListener('input', syncBulkConfirmButtonState);
+  $('bulkDeleteVerifyInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !$('confirmBulkDeleteBtn')?.disabled) {
+      e.preventDefault();
+      executeBulkDeleteConfirmed();
+    }
+  });
+  $('confirmBulkDeleteBtn')?.addEventListener('click', executeBulkDeleteConfirmed);
+}
 
 // --- Bootstrap ---
 document.addEventListener('DOMContentLoaded', () => {
@@ -3077,4 +3717,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initFirestoreListeners();
   initAuthObserver();
   updateRoleAndUI();
+  initBulkSelectAndDelete(); // 🟢 เพิ่มบรรทัดนี้ต่อท้าย
 });

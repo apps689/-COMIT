@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- Stylesheet แยกไฟล์ -->
-  <link rel="stylesheet" href="../css/tasks.css?v=6" />
+  <link rel="stylesheet" href="../css/tasks.css?v=7" />
 </head>
 <body>
   <!-- ================= TOP NAVBAR (คลิกที่โลโก้เพื่อกลับหน้าหลัก Portal) ================= -->
@@ -102,13 +102,136 @@
       </div>
     </section>
 
-    <!-- การ์ดสรุปสถิติงาน 4 ช่อง -->
+    <!-- ====================================================================== -->
+    <!-- งานประจำหลัก: ตรวจเช็กความเรียบร้อยห้องเรียน (เชื่อมไปหน้า inspection.html) -->
+    <!-- ====================================================================== -->
+    <section class="routine-inspection-section" id="routineInspectionSection" aria-label="งานประจำหลักตรวจห้องเรียน">
+      <div class="routine-inspection-card" id="routineInspectionCard">
+        <div class="routine-header">
+          <div class="routine-title-block">
+            <div class="routine-badges-row">
+              <span class="routine-main-tag">
+                <i class="fa-solid fa-star"></i> งานประจำหลัก • ผู้ดูแลห้องเรียน / ผู้ฝึกงาน
+              </span>
+              <span class="routine-day-pill weekday" id="routineDayTypeBadge">
+                <i class="fa-solid fa-calendar-week"></i> จันทร์–ศุกร์ (ยกเว้นวันหยุดราชการ)
+              </span>
+              <span class="routine-scope-pill" id="routineScopeBadge">ห้องที่รับผิดชอบ</span>
+            </div>
+            <h2>ตรวจเช็กความเรียบร้อยห้องเรียนประจำวัน</h2>
+            <p class="routine-subtitle" id="routineRuleHintText">
+              ตรวจเช็กไฟ เบรกเกอร์ และแอร์ให้ครบทุกห้องที่ดูแล แล้วกด "บันทึกตรวจเสร็จสิ้น" เพื่อปิดงานประจำวัน (ไม่มีสถานะล่าช้า)
+            </p>
+          </div>
+
+          <div class="routine-right-controls">
+            <!-- สลับดูห้องของฉัน / ทุกห้องในโรงเรียน (แสดงเฉพาะผู้ที่มีสิทธิ์ดูทุกห้องและมีห้องดูแลส่วนตัว) -->
+            <button type="button" id="routineToggleScopeBtn" class="btn btn-outline" style="display: none; padding: 6px 12px; font-size: 0.8rem;">
+              <i class="fa-solid fa-building"></i> <span>ดูภาพรวมทุกห้อง</span>
+            </button>
+
+            <!-- ตัวเลือกวันที่ตรวจ -->
+            <div class="routine-date-switcher">
+              <button type="button" id="routinePrevDateBtn" class="routine-date-nav-btn" title="วันก่อนหน้า">
+                <i class="fa-solid fa-chevron-left"></i>
+              </button>
+              <button type="button" id="routineTodayBtn" class="routine-date-label-btn" title="คลิกเพื่อกลับไปวันนี้">
+                <i class="fa-regular fa-calendar"></i>
+                <span id="routineDateText">กำลังโหลดวันที่...</span>
+              </button>
+              <button type="button" id="routineNextDateBtn" class="routine-date-nav-btn" title="วันถัดไป">
+                <i class="fa-solid fa-chevron-right"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- สรุปสถานะการตรวจ & สถานะการบันทึก -->
+        <div class="routine-body-grid">
+          <div class="routine-metrics-box">
+            <div class="routine-metrics-top">
+              <div class="routine-count-stats">
+                <div class="routine-stat-pill total">
+                  <span class="num" id="routineTotalRoomsCount">0</span>
+                  <span class="lbl">ห้องทั้งหมด</span>
+                </div>
+                <div class="routine-stat-pill done">
+                  <span class="num" id="routineDoneRoomsCount">0</span>
+                  <span class="lbl">ตรวจเสร็จแล้ว</span>
+                </div>
+                <div class="routine-stat-pill remain">
+                  <span class="num" id="routineRemainRoomsCount">0</span>
+                  <span class="lbl">ยังไม่เสร็จ / ไม่ได้ตรวจ</span>
+                </div>
+              </div>
+
+              <div class="routine-status-indicator-wrap">
+                <span class="routine-status-badge status-not-inspected" id="routineOverallStatusBadge">
+                  <i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดสถานะ...
+                </span>
+              </div>
+            </div>
+
+            <!-- แถบความคืบหน้าการตรวจห้อง -->
+            <div class="routine-progress-block">
+              <div class="routine-progress-header">
+                <span id="routineProgressSummaryText">ความคืบหน้าการตรวจห้องเรียน</span>
+                <strong id="routineProgressPercentText">0%</strong>
+              </div>
+              <div class="routine-progress-track">
+                <div class="routine-progress-fill" id="routineProgressFill" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- กล่องแจ้งสถานะการบันทึก (ถึงแม้ 100% แต่ยังไม่กดบันทึก งานก็ยังไม่ถือว่าเสร็จ) -->
+            <div class="routine-save-status-box state-unsaved" id="routineSaveStatusBox">
+              <i class="fa-solid fa-circle-info" id="routineSaveStatusIcon"></i>
+              <div id="routineSaveStatusText">กำลังตรวจสอบสถานะการบันทึกประจำวัน...</div>
+            </div>
+          </div>
+
+          <!-- รายการห้องเรียนในความดูแลและสถานะรายห้อง -->
+          <div class="routine-rooms-panel">
+            <div class="routine-rooms-panel-header">
+              <span><i class="fa-solid fa-door-open" style="color: var(--primary-color);"></i> รายการห้องเรียนที่ต้องตรวจ</span>
+              <span id="routineRoomsSubCount" style="font-size: 0.78rem; color: var(--text-muted);">0 ห้อง</span>
+            </div>
+            <div class="routine-rooms-chips" id="routineRoomsChipsContainer">
+              <span class="routine-empty-rooms">กำลังโหลดรายการห้องเรียน...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="routine-footer">
+          <div class="routine-footer-note">
+            <i class="fa-solid fa-shield-halved" style="color: var(--primary-color);"></i>
+            <span>งานประจำนี้แยกจากการมอบหมายงานทั่วไป ไม่มีสถานะงานล่าช้า</span>
+          </div>
+          <a href="inspection.html" id="goToInspectionPageBtn" class="btn btn-primary routine-go-btn">
+            <i class="fa-solid fa-clipboard-check"></i>
+            <span id="goToInspectionBtnLabel">ไปหน้าตรวจห้องเรียน</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- หัวข้อคั่นระหว่างงานประจำหลักกับงานที่ได้รับมอบหมาย -->
+    <div class="section-divider-header">
+      <div class="section-divider-title">
+        <i class="fa-solid fa-list-check" style="color: var(--primary-color);"></i>
+        <span>งานที่ได้รับมอบหมายเพิ่มเติม</span>
+      </div>
+      <span class="section-divider-sub">ติดตามสถานะการรับงาน กำหนดส่ง และรายงานความคืบหน้ารายชิ้น</span>
+    </div>
+
+    <!-- การ์ดสรุปสถิติงานที่ได้รับมอบหมาย 4 ช่อง -->
     <section class="stats-grid">
       <div class="stat-card">
         <div class="stat-icon blue"><i class="fa-solid fa-layer-group"></i></div>
         <div class="stat-info">
           <span class="stat-num" id="statTotalTasks">0</span>
-          <span class="stat-label">งานทั้งหมด</span>
+          <span class="stat-label">งานที่มอบหมายทั้งหมด</span>
         </div>
       </div>
 
@@ -524,6 +647,6 @@
   </script>
 
   <script type="module" src="../js/version-checker.js"></script>
-  <script type="module" src="../js/tasks.js?v=6"></script>
+  <script type="module" src="../js/tasks.js?v=7"></script>
 </body>
 </html>

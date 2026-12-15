@@ -20,6 +20,7 @@ import {
   query,
   where,
   getDocs,
+  arrayUnion,
   serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -32,10 +33,16 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 let pendingGoogleUser = null;
 let existingUserToUpdate = null;
 
-// ตัวแปรจัดเก็บรายการห้อง (Array ของตัวเลข/รหัสห้อง)
-let registerAssignedRooms = [];
-let modalAssignedRooms = [];
-let allAvailableRooms = [];
+// ============================================================================
+// ตัวแปรจัดเก็บรายการห้อง (แยกส่วนชัดเจน: หมายเลขห้อง vs ห้องเรียน เช่น HIT-2/1)
+// ============================================================================
+let registerAssignedRooms = [];       // หมายเลขห้องที่เลือกตอนสมัครสมาชิก (เช่น ["421"])
+let modalAssignedRooms = [];          // หมายเลขห้องที่เลือกใน Modal Google (เช่น ["421"])
+let allAvailableRooms = [];           // หมายเลขห้องทั้งหมดที่มีในระบบ (settings/room_template, rooms)
+
+let registerManagedClassRooms = [];   // ห้องเรียนที่เลือกตอนสมัครสมาชิก (เช่น [{ id, name: "HIT-2/1" }])
+let modalManagedClassRooms = [];      // ห้องเรียนที่เลือกใน Modal Google (เช่น [{ id, name: "HIT-2/1" }])
+let allAvailableClassRooms = [];      // ห้องเรียนทั้งหมดจาก intern_class_rooms (เช่น HIT-2/1)
 
 // ============================================================================
 // 0. ระบบ Custom Popup Modal (แทน alert() และ confirm() ทั้งหมดในหน้า Login)
@@ -70,9 +77,9 @@ function ensureLoginPopupStyle() {
       display: flex !important;
     }
     .login-custom-popup-card {
-      background: #1a202c;
-      color: #f7fafc;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: var(--card-bg, #181a20);
+      color: var(--text-main, #e0e6ed);
+      border: 1px solid var(--modal-border, #2d323f);
       border-radius: 20px;
       width: 100%;
       max-width: 420px;
@@ -83,12 +90,6 @@ function ensureLoginPopupStyle() {
       display: flex;
       flex-direction: column;
       align-items: center;
-    }
-    body:not(.dark-mode) .login-custom-popup-card {
-      background: #ffffff;
-      color: #1e293b;
-      border-color: #cbd5e1;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
     }
     @keyframes loginPopupBounce {
       from { opacity: 0; transform: scale(0.9) translateY(10px); }
@@ -105,24 +106,24 @@ function ensureLoginPopupStyle() {
       margin-bottom: 14px;
     }
     .login-custom-popup-icon.success {
-      background: rgba(49, 151, 149, 0.16);
-      color: var(--primary-color, #319795);
-      border: 1px solid rgba(49, 151, 149, 0.4);
+      background: rgba(46, 204, 113, 0.16);
+      color: var(--primary-green, #2ecc71);
+      border: 1px solid rgba(46, 204, 113, 0.4);
     }
     .login-custom-popup-icon.warning {
-      background: rgba(245, 158, 11, 0.16);
-      color: #f59e0b;
-      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: rgba(241, 196, 15, 0.16);
+      color: #f1c40f;
+      border: 1px solid rgba(241, 196, 15, 0.4);
     }
     .login-custom-popup-icon.danger {
-      background: rgba(239, 68, 68, 0.16);
-      color: #fc8181;
-      border: 1px solid rgba(239, 68, 68, 0.4);
+      background: rgba(231, 76, 60, 0.16);
+      color: #e74c3c;
+      border: 1px solid rgba(231, 76, 60, 0.4);
     }
     .login-custom-popup-icon.info {
-      background: rgba(56, 189, 248, 0.16);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(52, 152, 219, 0.16);
+      color: #3498db;
+      border: 1px solid rgba(52, 152, 219, 0.4);
     }
     .login-custom-popup-title {
       margin: 0 0 8px;
@@ -132,13 +133,10 @@ function ensureLoginPopupStyle() {
     .login-custom-popup-msg {
       margin: 0 0 20px;
       font-size: 0.92rem;
-      color: #a0aec0;
+      color: var(--textarea-read, #a0aec0);
       line-height: 1.55;
       white-space: pre-line;
       word-break: break-word;
-    }
-    body:not(.dark-mode) .login-custom-popup-msg {
-      color: #64748b;
     }
     .login-custom-popup-actions {
       display: flex;
@@ -159,32 +157,21 @@ function ensureLoginPopupStyle() {
       transition: all 0.18s ease;
     }
     .login-popup-btn.primary {
-      background: var(--primary-color, #319795);
+      background: var(--primary-green, #2ecc71);
       color: #ffffff;
     }
     .login-popup-btn.primary:hover {
-      filter: brightness(1.08);
+      background: var(--primary-hover, #27ae60);
       transform: translateY(-1px);
     }
     .login-popup-btn.danger {
-      background: #ef4444;
+      background: #e74c3c;
       color: #ffffff;
     }
-    .login-popup-btn.danger:hover {
-      background: #dc2626;
-      transform: translateY(-1px);
-    }
     .login-popup-btn.outline {
-      background: rgba(255, 255, 255, 0.06);
+      background: var(--input-bg, #101216);
       color: inherit;
-      border-color: rgba(148, 163, 184, 0.35);
-    }
-    body:not(.dark-mode) .login-popup-btn.outline {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-    }
-    .login-popup-btn.outline:hover {
-      border-color: var(--primary-color, #319795);
+      border-color: var(--modal-border, #2d323f);
     }
   `;
   document.head.appendChild(style);
@@ -303,7 +290,6 @@ function popupConfirm(message, title = "ยืนยันการดำเน�
   });
 }
 
-// รายชื่อโดเมนอีเมลชั่วคราว/อีเมลปลอมที่ห้ามใช้สมัคร
 const DISPOSABLE_EMAIL_DOMAINS = new Set([
   'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
   'throwawaymail.com', 'yopmail.com', 'trashmail.com', 'fakeinbox.com',
@@ -323,9 +309,6 @@ const COMMON_DOMAIN_TYPOS = {
   'yaho.com': 'yahoo.com'
 };
 
-/**
- * ตรวจสอบรูปแบบอีเมล บล็อกอีเมลปลอม และตรวจสอบ MX Record ของโดเมน
- */
 async function validateRealEmail(email) {
   const cleanEmail = (email || '').trim().toLowerCase();
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -369,12 +352,45 @@ async function validateRealEmail(email) {
   return { valid: true, email: cleanEmail };
 }
 
+// ============================================================================
+// เชื่อมต่อบันทึกครูที่ปรึกษา/ผู้ดูแลเข้ากับคอลเลกชัน intern_class_rooms (เช่น HIT-2/1)
+// ============================================================================
+async function syncUserClassRoomsToFirestore(uid, fullDisplayName, selectedClassRooms = []) {
+  if (!uid || !Array.isArray(selectedClassRooms) || selectedClassRooms.length === 0) return;
+
+  for (const crItem of selectedClassRooms) {
+    const crId = typeof crItem === 'string' ? crItem : crItem?.id;
+    const crName = typeof crItem === 'string' ? crItem : crItem?.name;
+    let targetDocId = crId || '';
+
+    if (!targetDocId && crName) {
+      const found = allAvailableClassRooms.find(c => c.name === crName);
+      if (found) targetDocId = found.id;
+    }
+
+    if (!targetDocId) continue;
+
+    try {
+      const payload = {
+        advisorUids: arrayUnion(uid),
+        updatedAt: serverTimestamp()
+      };
+      if (fullDisplayName) {
+        payload.advisorNames = arrayUnion(fullDisplayName);
+      }
+      await updateDoc(doc(db, "intern_class_rooms", targetDocId), payload);
+    } catch (err) {
+      console.warn(`Sync classRoom (${crName || targetDocId}) deferred:`, err.message);
+    }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const schoolNameDisplay = document.getElementById('schoolNameDisplay');
   if (SCHOOL_INFO?.name) {
     document.title = `เข้าสู่ระบบ - ${SCHOOL_INFO.name}`;
     if (schoolNameDisplay) {
-      schoolNameDisplay.innerHTML = `<i class="fa-solid fa-school"></i> ${SCHOOL_INFO.name}`;
+      schoolNameDisplay.textContent = SCHOOL_INFO.name;
     }
   }
 
@@ -397,8 +413,90 @@ document.addEventListener('DOMContentLoaded', () => {
   const googleSetupModal = document.getElementById('googleSetupModal');
   const submitModalBtn = document.getElementById('submitModalBtn');
 
+  // Elements ส่วนชั้นเรียนของตัวเอง (ownClass)
+  const regOwnClassInput = document.getElementById('regOwnClassInput');
+  const regOwnClassQuickContainer = document.getElementById('regOwnClassQuickContainer');
+  const modalOwnClassInput = document.getElementById('modalOwnClassInput');
+  const modalOwnClassQuickContainer = document.getElementById('modalOwnClassQuickContainer');
+
+  // Elements ส่วนที่ 1: หมายเลขห้อง (เช่น 421, 421/1)
+  const regRoomInput = document.getElementById('regRoomInput');
+  const regAddRoomBtn = document.getElementById('regAddRoomBtn');
+  const regRoomChips = document.getElementById('regRoomChips');
   const regAvailableChipsContainer = document.getElementById('regAvailableChipsContainer');
+
+  const modalRoomInput = document.getElementById('modalRoomInput');
+  const modalAddRoomBtn = document.getElementById('modalAddRoomBtn');
+  const modalRoomChips = document.getElementById('modalRoomChips');
   const modalAvailableChipsContainer = document.getElementById('modalAvailableChipsContainer');
+
+  // Elements ส่วนที่ 2: ห้องเรียนที่ดูแล (เช่น HIT-2/1)
+  const regClassRoomsContainer = document.getElementById('regClassRoomsContainer');
+  const modalClassRoomsContainer = document.getElementById('modalClassRoomsContainer');
+
+  // ============================================================================
+  // 0B. ปุ่มแสดง / ซ่อนรหัสผ่าน (Toggle Password Visibility)
+  // ============================================================================
+  document.querySelectorAll('[data-toggle-pwd]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-toggle-pwd');
+      const inputEl = document.getElementById(targetId);
+      const iconEl = btn.querySelector('i');
+      if (!inputEl) return;
+
+      const isPassword = inputEl.type === 'password';
+      inputEl.type = isPassword ? 'text' : 'password';
+      if (iconEl) {
+        iconEl.className = isPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+      }
+    });
+  });
+
+  // ============================================================================
+  // 1. ฟังก์ชันสลับหน้า Sign In / Sign Up ผ่านแถบ Bar และลิงก์ด้านล่าง
+  // ============================================================================
+  function switchAuthTab(mode) {
+    if (loginErrorMsg) loginErrorMsg.style.display = 'none';
+    if (regErrorMsg) regErrorMsg.style.display = 'none';
+
+    const isRegister = mode === 'register';
+    if (isRegister) {
+      if (allAvailableRooms.length === 0) fetchAvailableRoomsList();
+      if (allAvailableClassRooms.length === 0) fetchAvailableClassRoomsList();
+      loginSection.style.display = 'none';
+      registerSection.style.display = 'block';
+    } else {
+      registerSection.style.display = 'none';
+      loginSection.style.display = 'block';
+    }
+
+    document.querySelectorAll('[data-auth-tab]').forEach(btn => {
+      const target = btn.getAttribute('data-auth-tab');
+      const isActive = target === (isRegister ? 'register' : 'login');
+      btn.classList.toggle('active', isActive);
+      btn.classList.toggle('register-tab', isActive && target === 'register');
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+  }
+
+  document.querySelectorAll('[data-auth-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchAuthTab(btn.getAttribute('data-auth-tab'));
+    });
+  });
+
+  if (switchToRegisterLink) {
+    switchToRegisterLink.onclick = (e) => {
+      e.preventDefault();
+      switchAuthTab('register');
+    };
+  }
+  if (switchToLoginLink) {
+    switchToLoginLink.onclick = (e) => {
+      e.preventDefault();
+      switchAuthTab('login');
+    };
+  }
 
   // DOM Elements สำหรับลืมรหัสผ่าน
   const forgotPasswordLink = document.getElementById('forgotPasswordLink');
@@ -433,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       submitForgotPwdBtn.disabled = true;
-      submitForgotPwdBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังตรวจสอบอีเมล...';
+      submitForgotPwdBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังตรวจสอบ...';
 
       try {
         const emailCheck = await validateRealEmail(targetEmail);
@@ -474,231 +572,267 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // 📌 ฟังก์ชันดึงรายชื่อห้องทั้งหมดในระบบจาก Firestore
+  // ============================================================================
+  // 2A. ส่วนชั้นเรียนของตัวเอง ("ownClass" เช่น HIT-2/1, ปวช.2/1)
+  // ============================================================================
+  function renderOwnClassQuickButtonsFor(inputEl, containerEl) {
+    if (!containerEl) return;
+
+    const currentVal = (inputEl?.value || '').trim();
+    const isNoneSelected = !currentVal;
+
+    const noneBtnHtml = `
+      <button type="button" class="room-toggle-btn ${isNoneSelected ? 'selected' : ''}" data-own-class="">
+        ${isNoneSelected ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-ban"></i>'}
+        <span>ไม่มีชั้นเรียน / ไม่ระบุ</span>
+      </button>
+    `;
+
+    const classButtonsHtml = allAvailableClassRooms.map(cr => {
+      const isSelected = currentVal === cr.name;
+      return `
+        <button type="button" class="room-toggle-btn ${isSelected ? 'selected' : ''}" data-own-class="${escapeHtml(cr.name)}">
+          ${isSelected ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-graduation-cap"></i>'}
+          <span>${escapeHtml(cr.name)}</span>
+        </button>
+      `;
+    }).join('');
+
+    containerEl.innerHTML = noneBtnHtml + classButtonsHtml;
+
+    containerEl.querySelectorAll('.room-toggle-btn').forEach(btn => {
+      btn.onclick = () => {
+        const picked = btn.getAttribute('data-own-class') || '';
+        if (inputEl) {
+          inputEl.value = (picked && inputEl.value.trim() === picked) ? '' : picked;
+        }
+        renderOwnClassQuickButtonsFor(inputEl, containerEl);
+      };
+    });
+  }
+
+  function renderAllOwnClassSelectors() {
+    renderOwnClassQuickButtonsFor(regOwnClassInput, regOwnClassQuickContainer);
+    renderOwnClassQuickButtonsFor(modalOwnClassInput, modalOwnClassQuickContainer);
+  }
+
+  if (regOwnClassInput) {
+    regOwnClassInput.addEventListener('input', () => {
+      renderOwnClassQuickButtonsFor(regOwnClassInput, regOwnClassQuickContainer);
+    });
+  }
+
+  if (modalOwnClassInput) {
+    modalOwnClassInput.addEventListener('input', () => {
+      renderOwnClassQuickButtonsFor(modalOwnClassInput, modalOwnClassQuickContainer);
+    });
+  }
+
+  // ============================================================================
+  // 2B. ส่วนที่ 1: ระบบจัดการ "หมายเลขห้องที่ดูแล" (เช่น 421, 421/1 - กรอกเพิ่ม + ปุ่มเลือกด่วน)
+  // ============================================================================
   async function fetchAvailableRoomsList() {
+    const collected = new Set();
+
     try {
       const templateDoc = await getDoc(doc(db, "settings", "room_template"));
       if (templateDoc.exists() && templateDoc.data().rooms) {
-        const roomsObj = templateDoc.data().rooms;
-        const extractedRooms = Object.values(roomsObj).map(r => {
-          const rawName = r.name || '';
-          return rawName.replace(/ห้อง\s*/g, '').trim();
-        }).filter(Boolean);
-
-        allAvailableRooms = Array.from(new Set(extractedRooms)).sort((a, b) => {
-          const numA = parseInt(a.match(/\d+/)?.[0] || '0', 10);
-          const numB = parseInt(b.match(/\d+/)?.[0] || '0', 10);
-          return numA - numB;
-        });
-      } else {
-        allAvailableRooms = [];
+        const rawRooms = templateDoc.data().rooms;
+        if (Array.isArray(rawRooms)) {
+          rawRooms.forEach(r => {
+            const rawName = typeof r === 'string' ? r : (r?.name || r?.roomName || '');
+            const clean = String(rawName).replace(/ห้อง\s*/g, '').trim();
+            if (clean) collected.add(clean);
+          });
+        } else if (typeof rawRooms === 'object') {
+          Object.entries(rawRooms).forEach(([key, r]) => {
+            const rawName = typeof r === 'string' ? r : (r?.name || r?.roomName || key || '');
+            const clean = String(rawName).replace(/ห้อง\s*/g, '').trim();
+            if (clean) collected.add(clean);
+          });
+        }
       }
-    } catch (err) {
-      allAvailableRooms = [];
-    } finally {
-      renderRegAvailableRoomChips();
-      renderModalAvailableRoomChips();
-    }
+    } catch (_) {}
+
+    try {
+      const roomsSnap = await getDocs(collection(db, "rooms"));
+      roomsSnap.forEach(d => {
+        const data = d.data() || {};
+        const clean = String(data.name || data.roomName || d.id || '').replace(/ห้อง\s*/g, '').trim();
+        if (clean) collected.add(clean);
+      });
+    } catch (_) {}
+
+    allAvailableRooms = Array.from(collected).sort((a, b) => {
+      const numA = parseInt(a.match(/\d+/)?.[0] || '0', 10);
+      const numB = parseInt(b.match(/\d+/)?.[0] || '0', 10);
+      return numA !== numB ? numA - numB : a.localeCompare(b, 'th');
+    });
+
+    renderAllRoomSelectors();
   }
 
-  function renderRoomChips(containerId, roomsArray, onRemoveCallback) {
-    const container = document.getElementById(containerId);
+  function renderSelectedRoomChips(container, targetArray, onUpdateCallback) {
     if (!container) return;
+    if (!targetArray.length) {
+      container.innerHTML = '';
+      return;
+    }
 
-    container.innerHTML = roomsArray.map((room, index) => `
-      <div class="room-chip" style="background: var(--primary-color, #319795); color: #fff; padding: 4px 10px; border-radius: 16px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin: 2px;">
-        <span>ห้อง ${escapeHtml(room)}</span>
-        <i class="fa-solid fa-xmark remove-room-btn" data-index="${index}" style="cursor: pointer; color: #feebc8;"></i>
-      </div>
+    container.innerHTML = targetArray.map((roomNum, idx) => `
+      <span class="room-chip">
+        <span>ห้อง ${escapeHtml(roomNum)}</span>
+        <i class="fa-solid fa-xmark remove-room-btn" data-remove-room-idx="${idx}" title="ลบห้องนี้"></i>
+      </span>
     `).join('');
 
     container.querySelectorAll('.remove-room-btn').forEach(btn => {
-      btn.onclick = (e) => {
-        const index = parseInt(e.target.getAttribute('data-index'), 10);
-        if (typeof onRemoveCallback === 'function') {
-          onRemoveCallback(index);
+      btn.onclick = () => {
+        const idx = parseInt(btn.getAttribute('data-remove-room-idx'), 10);
+        if (!isNaN(idx)) {
+          targetArray.splice(idx, 1);
+          onUpdateCallback();
         }
       };
     });
   }
 
-  function updateRegChips() {
-    renderRoomChips('regRoomChips', registerAssignedRooms, (idx) => {
-      registerAssignedRooms.splice(idx, 1);
-      updateRegChips();
-      renderRegAvailableRoomChips();
-    });
-  }
-
-  function updateModalChips() {
-    renderRoomChips('modalRoomChips', modalAssignedRooms, (idx) => {
-      modalAssignedRooms.splice(idx, 1);
-      updateModalChips();
-      renderModalAvailableRoomChips();
-    });
-  }
-
-  function renderRegAvailableRoomChips() {
-    if (!regAvailableChipsContainer) return;
+  function renderQuickRoomButtons(container, targetArray, onUpdateCallback) {
+    if (!container) return;
 
     if (allAvailableRooms.length === 0) {
-      regAvailableChipsContainer.innerHTML = '<span style="font-size: 0.8rem; color: #a0aec0;">ยังไม่มีรายการห้องในระบบ สามารถพิมพ์เลขห้องด้านบนแล้วกดเพิ่มได้เลย</span>';
+      container.innerHTML = '<span style="font-size: 0.82rem; color: var(--textarea-read);">ยังไม่มีรายการหมายเลขห้องในระบบ</span>';
       return;
     }
 
-    let html = '';
-    allAvailableRooms.forEach(roomNum => {
-      const isSelected = registerAssignedRooms.includes(roomNum);
-      html += `
-        <button type="button" class="quick-room-btn ${isSelected ? 'selected' : ''}" data-room="${escapeHtml(roomNum)}" style="
-          padding: 4px 8px;
-          border-radius: 12px;
-          font-size: 0.8rem;
-          cursor: pointer;
-          transition: all 0.2s;
-          border: 1px solid ${isSelected ? 'var(--primary-color, #319795)' : 'rgba(255,255,255,0.2)'};
-          background: ${isSelected ? 'var(--primary-color, #319795)' : 'rgba(0,0,0,0.2)'};
-          color: ${isSelected ? '#fff' : 'var(--text-main, #fff)'};
-          font-weight: ${isSelected ? '600' : 'normal'};
-          margin: 2px;
-        ">
-          ${isSelected ? '<i class="fa-solid fa-check" style="margin-right: 3px;"></i>' : '+ '}ห้อง ${escapeHtml(roomNum)}
+    container.innerHTML = allAvailableRooms.map(roomNum => {
+      const isSelected = targetArray.includes(roomNum);
+      return `
+        <button type="button" class="room-toggle-btn ${isSelected ? 'selected' : ''}" data-room="${escapeHtml(roomNum)}">
+          ${isSelected ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-door-closed"></i>'}
+          <span>ห้อง ${escapeHtml(roomNum)}</span>
         </button>
       `;
-    });
+    }).join('');
 
-    regAvailableChipsContainer.innerHTML = html;
-
-    regAvailableChipsContainer.querySelectorAll('.quick-room-btn').forEach(btn => {
+    container.querySelectorAll('.room-toggle-btn').forEach(btn => {
       btn.onclick = () => {
         const roomNum = btn.getAttribute('data-room');
-        const index = registerAssignedRooms.indexOf(roomNum);
-        if (index > -1) registerAssignedRooms.splice(index, 1);
-        else registerAssignedRooms.push(roomNum);
-        updateRegChips();
-        renderRegAvailableRoomChips();
+        const index = targetArray.indexOf(roomNum);
+        if (index > -1) {
+          targetArray.splice(index, 1);
+        } else {
+          targetArray.push(roomNum);
+        }
+        onUpdateCallback();
       };
     });
   }
 
-  function renderModalAvailableRoomChips() {
-    if (!modalAvailableChipsContainer) return;
+  function renderAllRoomSelectors() {
+    renderSelectedRoomChips(regRoomChips, registerAssignedRooms, renderAllRoomSelectors);
+    renderQuickRoomButtons(regAvailableChipsContainer, registerAssignedRooms, renderAllRoomSelectors);
 
-    if (allAvailableRooms.length === 0) {
-      modalAvailableChipsContainer.innerHTML = '<span style="font-size: 0.8rem; color: #a0aec0;">ยังไม่มีรายการห้องในระบบ สามารถพิมพ์เลขห้องด้านบนแล้วกดเพิ่มได้เลย</span>';
+    renderSelectedRoomChips(modalRoomChips, modalAssignedRooms, renderAllRoomSelectors);
+    renderQuickRoomButtons(modalAvailableChipsContainer, modalAssignedRooms, renderAllRoomSelectors);
+  }
+
+  function bindAddRoomInput(inputEl, addBtnEl, targetArray) {
+    if (!inputEl || !addBtnEl) return;
+
+    const addRoomAction = () => {
+      const val = String(inputEl.value || '').replace(/^ห้อง\s*/g, '').trim();
+      if (!val) {
+        inputEl.focus();
+        return;
+      }
+      if (!targetArray.includes(val)) {
+        targetArray.push(val);
+        renderAllRoomSelectors();
+      }
+      inputEl.value = '';
+      inputEl.focus();
+    };
+
+    addBtnEl.onclick = addRoomAction;
+    inputEl.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addRoomAction();
+      }
+    };
+  }
+
+  bindAddRoomInput(regRoomInput, regAddRoomBtn, registerAssignedRooms);
+  bindAddRoomInput(modalRoomInput, modalAddRoomBtn, modalAssignedRooms);
+
+  // ============================================================================
+  // 2C. ส่วนที่ 2: ระบบเชื่อมต่อ "ห้องเรียนที่ดูแล" (เช่น HIT-2/1 จาก intern_class_rooms)
+  // ============================================================================
+  async function fetchAvailableClassRoomsList() {
+    const classRoomsMap = new Map();
+
+    try {
+      const internRoomsSnap = await getDocs(collection(db, "intern_class_rooms"));
+      internRoomsSnap.forEach(d => {
+        const data = d.data() || {};
+        const cleanName = String(data.name || data.roomName || '').trim();
+        if (cleanName && !classRoomsMap.has(cleanName)) {
+          classRoomsMap.set(cleanName, {
+            id: d.id,
+            name: cleanName,
+            department: String(data.department || '').trim()
+          });
+        }
+      });
+    } catch (err) {
+      console.warn("Could not load intern_class_rooms:", err.message);
+    }
+
+    allAvailableClassRooms = Array.from(classRoomsMap.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, 'th', { numeric: true })
+    );
+
+    renderAllOwnClassSelectors();
+    renderAllClassRoomButtonGrids();
+  }
+
+  function renderClassRoomButtons(container, targetArray, onToggleCallback) {
+    if (!container) return;
+
+    if (allAvailableClassRooms.length === 0) {
+      container.innerHTML = '<span style="font-size: 0.82rem; color: var(--textarea-read);">ยังไม่มีรายการห้องเรียนในระบบ</span>';
       return;
     }
 
-    let html = '';
-    allAvailableRooms.forEach(roomNum => {
-      const isSelected = modalAssignedRooms.includes(roomNum);
-      html += `
-        <button type="button" class="quick-room-btn ${isSelected ? 'selected' : ''}" data-room="${escapeHtml(roomNum)}" style="
-          padding: 4px 8px;
-          border-radius: 12px;
-          font-size: 0.8rem;
-          cursor: pointer;
-          transition: all 0.2s;
-          border: 1px solid ${isSelected ? 'var(--primary-color, #319795)' : 'rgba(255,255,255,0.2)'};
-          background: ${isSelected ? 'var(--primary-color, #319795)' : 'rgba(0,0,0,0.2)'};
-          color: ${isSelected ? '#fff' : 'var(--text-main, #fff)'};
-          font-weight: ${isSelected ? '600' : 'normal'};
-          margin: 2px;
-        ">
-          ${isSelected ? '<i class="fa-solid fa-check" style="margin-right: 3px;"></i>' : '+ '}ห้อง ${escapeHtml(roomNum)}
+    container.innerHTML = allAvailableClassRooms.map(cr => {
+      const isSelected = targetArray.some(item => item.id === cr.id || item.name === cr.name);
+      return `
+        <button type="button" class="room-toggle-btn ${isSelected ? 'selected' : ''}" data-cr-id="${escapeHtml(cr.id)}" data-cr-name="${escapeHtml(cr.name)}">
+          ${isSelected ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-door-open"></i>'}
+          <span>${escapeHtml(cr.name)}</span>
         </button>
       `;
-    });
+    }).join('');
 
-    modalAvailableChipsContainer.innerHTML = html;
-
-    modalAvailableChipsContainer.querySelectorAll('.quick-room-btn').forEach(btn => {
+    container.querySelectorAll('.room-toggle-btn').forEach(btn => {
       btn.onclick = () => {
-        const roomNum = btn.getAttribute('data-room');
-        const index = modalAssignedRooms.indexOf(roomNum);
-        if (index > -1) modalAssignedRooms.splice(index, 1);
-        else modalAssignedRooms.push(roomNum);
-        updateModalChips();
-        renderModalAvailableRoomChips();
+        const crId = btn.getAttribute('data-cr-id');
+        const crName = btn.getAttribute('data-cr-name');
+        const idx = targetArray.findIndex(item => item.id === crId || item.name === crName);
+        if (idx > -1) {
+          targetArray.splice(idx, 1);
+        } else {
+          targetArray.push({ id: crId, name: crName });
+        }
+        onToggleCallback();
       };
     });
   }
 
-  const regRoomInput = document.getElementById('regRoomInput');
-  const regAddRoomBtn = document.getElementById('regAddRoomBtn');
-
-  async function addRegRoom() {
-    const roomVal = regRoomInput.value.trim().replace(/ห้อง\s*/g, '');
-    if (!roomVal) {
-      await popupAlert("กรุณากรอกหมายเลขห้องก่อนกดเพิ่มครับ", "ยังไม่ได้กรอกหมายเลขห้อง", "warning");
-      return;
-    }
-    if (registerAssignedRooms.includes(roomVal)) {
-      await popupAlert(`หมายเลขห้อง ${roomVal} ถูกเพิ่มไปแล้วครับ`, "ข้อมูลซ้ำ", "warning");
-      return;
-    }
-    registerAssignedRooms.push(roomVal);
-    regRoomInput.value = '';
-    updateRegChips();
-    renderRegAvailableRoomChips();
-  }
-
-  if (regAddRoomBtn) regAddRoomBtn.onclick = addRegRoom;
-  if (regRoomInput) {
-    regRoomInput.onkeydown = (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        addRegRoom();
-      }
-    };
-  }
-
-  const modalRoomInput = document.getElementById('modalRoomInput');
-  const modalAddRoomBtn = document.getElementById('modalAddRoomBtn');
-
-  async function addModalRoom() {
-    const roomVal = modalRoomInput.value.trim().replace(/ห้อง\s*/g, '');
-    if (!roomVal) {
-      await popupAlert("กรุณากรอกหมายเลขห้องก่อนกดเพิ่มครับ", "ยังไม่ได้กรอกหมายเลขห้อง", "warning");
-      return;
-    }
-    if (modalAssignedRooms.includes(roomVal)) {
-      await popupAlert(`หมายเลขห้อง ${roomVal} ถูกเพิ่มไปแล้วครับ`, "ข้อมูลซ้ำ", "warning");
-      return;
-    }
-    modalAssignedRooms.push(roomVal);
-    modalRoomInput.value = '';
-    updateModalChips();
-    renderModalAvailableRoomChips();
-  }
-
-  if (modalAddRoomBtn) modalAddRoomBtn.onclick = addModalRoom;
-  if (modalRoomInput) {
-    modalRoomInput.onkeydown = (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        addModalRoom();
-      }
-    };
-  }
-
-  if (switchToRegisterLink) {
-    switchToRegisterLink.onclick = (e) => {
-      e.preventDefault();
-      if (loginErrorMsg) loginErrorMsg.style.display = 'none';
-      fetchAvailableRoomsList();
-      loginSection.style.display = 'none';
-      registerSection.style.display = 'block';
-    };
-  }
-
-  if (switchToLoginLink) {
-    switchToLoginLink.onclick = (e) => {
-      e.preventDefault();
-      if (regErrorMsg) regErrorMsg.style.display = 'none';
-      registerSection.style.display = 'none';
-      loginSection.style.display = 'block';
-    };
+  function renderAllClassRoomButtonGrids() {
+    renderClassRoomButtons(regClassRoomsContainer, registerManagedClassRooms, renderAllClassRoomButtonGrids);
+    renderClassRoomButtons(modalClassRoomsContainer, modalManagedClassRooms, renderAllClassRoomButtonGrids);
   }
 
   function promptForcePasswordReset(user, userData) {
@@ -743,8 +877,17 @@ document.addEventListener('DOMContentLoaded', () => {
       if (subtitleEl) {
         subtitleEl.textContent = `บัญชี "${displayName}" ได้รับคำสั่งรีเซ็ตรหัสผ่าน กรุณาตั้งรหัสผ่านใหม่ด้วยตนเองก่อนเข้าใช้งาน`;
       }
-      if (newPwdInput) newPwdInput.value = '';
-      if (confirmPwdInput) confirmPwdInput.value = '';
+      if (newPwdInput) {
+        newPwdInput.value = '';
+        newPwdInput.type = 'password';
+      }
+      if (confirmPwdInput) {
+        confirmPwdInput.value = '';
+        confirmPwdInput.type = 'password';
+      }
+      modal.querySelectorAll('[data-toggle-pwd] i').forEach(icon => {
+        icon.className = 'fa-solid fa-eye';
+      });
       if (errBox) errBox.style.display = 'none';
 
       modal.style.display = 'flex';
@@ -804,17 +947,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 📌 ตรวจสอบสิทธิ์ผู้ใช้งาน (ต้องยืนยันอีเมลจริงก่อนจึงจะสร้างโปรไฟล์ในระบบได้)
+  // 📌 ตรวจสอบสิทธิ์ผู้ใช้งาน
   async function checkUserApproval(user, isEmailPasswordLogin = false) {
     try {
-      // โหลดสถานะล่าสุดของบัญชีจาก Firebase Auth
       await user.reload();
 
-      // 📌 1. บังคับยืนยันอีเมลจริงก่อนทำรายการใด ๆ ทั้งสิ้น
       if (isEmailPasswordLogin && !user.emailVerified) {
         const resend = await popupConfirm(
           `อีเมล "${user.email}" ยังไม่ได้กดยืนยันตัวตนผ่านลิงก์ในอีเมล!\n\n` +
-          `หากคุณกรอกอีเมลที่ไม่มีอยู่จริง ระบบจะไม่ส่งคำขอสมัครสมาชิกให้ผู้ดูแลระบบ\n` +
           `กรุณาเปิดกล่องจดหมายในอีเมลจริงของคุณแล้วกดลิงก์ยืนยันก่อน\n\n` +
           `ต้องการให้ระบบส่งลิงก์ยืนยันไปที่อีเมลอีกครั้งหรือไม่?`,
           "ยังไม่ได้ยืนยันอีเมล",
@@ -859,15 +999,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (userRole === 'admin' || userData.isApproved === true) {
           const displayName = (userData.name || user.displayName || user.email || '').trim();
+          const ownClassStr = String(userData.ownClass || userData.classRoom || '').trim();
           const roomsArr = Array.isArray(userData.assignedRooms) 
             ? userData.assignedRooms 
             : (userData.assignedRooms ? [userData.assignedRooms] : []);
+
+          const classRoomsArr = Array.isArray(userData.managedClassRooms)
+            ? userData.managedClassRooms
+            : [];
+
+          // ซิงก์ห้องเรียนที่ดูแลเข้า intern_class_rooms เผื่อยังไม่ได้อัปเดตตอนรอการอนุมัติ
+          if (classRoomsArr.length > 0) {
+            if (allAvailableClassRooms.length === 0) await fetchAvailableClassRoomsList();
+            await syncUserClassRoomsToFirestore(user.uid, displayName, classRoomsArr);
+          }
+
+          const ownClassText = ownClassStr ? `\nชั้นเรียนของตัวเอง: ${ownClassStr}` : '';
           const roomsText = roomsArr.length > 0 ? `ห้อง ${roomsArr.join(', ')}` : 'ไม่ได้ระบุ (ไม่มีห้องที่ดูแล)';
+          const classRoomsText = classRoomsArr.length > 0 ? `\nห้องเรียนที่ดูแล: ${classRoomsArr.join(', ')}` : '';
 
           localStorage.setItem('isInspectorLoggedIn', 'true');
           localStorage.setItem('inspectorName', displayName);
           localStorage.setItem('userRole', userRole);
+          localStorage.setItem('ownClass', ownClassStr);
           localStorage.setItem('assignedRooms', JSON.stringify(roomsArr));
+          localStorage.setItem('managedClassRooms', JSON.stringify(classRoomsArr));
           localStorage.setItem('currentUserId', user.uid);
           if (userData.permissions) {
             localStorage.setItem('userPermissions', JSON.stringify(userData.permissions));
@@ -878,7 +1034,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           const roleTitle = userRole === 'admin' ? 'ผู้ดูแลระบบ (Admin)' : 'ผู้ตรวจสอบ';
           await popupAlert(
-            `ชื่อผู้ใช้: ${displayName}\nเข้าสู่ระบบในฐานะ: [${roleTitle}]\nห้องที่รับผิดชอบ: ${roomsText}`,
+            `ชื่อผู้ใช้: ${displayName}\nเข้าสู่ระบบในฐานะ: [${roleTitle}]${ownClassText}\nห้องที่รับผิดชอบ: ${roomsText}${classRoomsText}`,
             "เข้าสู่ระบบสำเร็จ!",
             "success"
           );
@@ -889,33 +1045,48 @@ document.addEventListener('DOMContentLoaded', () => {
           localStorage.setItem('isInspectorLoggedIn', 'false');
           localStorage.removeItem('inspectorName');
           localStorage.removeItem('userRole');
+          localStorage.removeItem('ownClass');
           localStorage.removeItem('assignedRooms');
+          localStorage.removeItem('managedClassRooms');
           await signOut(auth).catch(() => {});
           showLoginError("บัญชีนี้ยืนยันอีเมลแล้ว แต่อยู่ระหว่างรอผู้ดูแลระบบอนุมัติสิทธิ์การใช้งาน");
         }
       } else {
-        // 📌 2. ยืนยันอีเมลจริงเรียบร้อยแล้ว (ทั้ง Google และ Email ที่กดลิงก์ยืนยันแล้ว)
-        // ตรวจสอบว่ามีข้อมูลที่กรอกค้างไว้ตอนสมัครหรือไม่
         const savedDraftRaw = localStorage.getItem(`pending_reg_${user.uid}`);
         if (savedDraftRaw) {
           const draft = JSON.parse(savedDraftRaw);
+          const draftOwnClass = String(draft.ownClass || '').trim();
+          const draftRooms = Array.isArray(draft.assignedRooms) ? draft.assignedRooms : [];
+          const draftClassRooms = Array.isArray(draft.managedClassRooms) ? draft.managedClassRooms : [];
+          const draftClassRoomNames = draftClassRooms.map(c => typeof c === 'string' ? c : c.name).filter(Boolean);
+
           await setDoc(userDocRef, {
             uid: user.uid,
             name: draft.name,
             email: user.email,
-            assignedRooms: draft.assignedRooms || [],
+            ownClass: draftOwnClass,
+            assignedRooms: draftRooms,
+            managedClassRooms: draftClassRoomNames,
             role: 'inspector',
             isApproved: false,
             emailVerified: true,
             createdAt: serverTimestamp()
           });
+
+          if (draftClassRooms.length > 0) {
+            if (allAvailableClassRooms.length === 0) await fetchAvailableClassRoomsList();
+            await syncUserClassRoomsToFirestore(user.uid, draft.name, draftClassRooms);
+          }
+
           localStorage.removeItem(`pending_reg_${user.uid}`);
           await signOut(auth).catch(() => {});
 
-          const roomsText = draft.assignedRooms?.length > 0 ? `ห้อง ${draft.assignedRooms.join(', ')}` : 'ไม่ได้ระบุ';
+          const ownClassText = draftOwnClass ? `\nชั้นเรียนของตัวเอง: ${draftOwnClass}` : '';
+          const roomsText = draftRooms.length > 0 ? `ห้อง ${draftRooms.join(', ')}` : 'ไม่ได้ระบุ';
+          const classRoomsText = draftClassRoomNames.length > 0 ? `\nห้องเรียนที่ดูแล: ${draftClassRoomNames.join(', ')}` : '';
           await popupAlert(
-            `ชื่อผู้ใช้: ${draft.name} (${user.email})\n` +
-            `ห้องที่รับผิดชอบ: ${roomsText}\n` +
+            `ชื่อผู้ใช้: ${draft.name} (${user.email})${ownClassText}\n` +
+            `ห้องที่รับผิดชอบ: ${roomsText}${classRoomsText}\n` +
             `สถานะ: [ผู้ตรวจสอบ - รออนุมัติสิทธิ์]\n\n` +
             `กรุณารอผู้ดูแลระบบอนุมัติสิทธิ์ก่อนเข้าใช้งาน`,
             "ยืนยันอีเมลจริงและส่งคำขอสมัครสำเร็จ!",
@@ -924,13 +1095,18 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
-        // กรณีเข้าครั้งแรกและยังไม่มีข้อมูลโปรไฟล์ (เปิด Modal ให้กรอกชื่อและห้อง)
+        // กรณีเข้าครั้งแรกด้วย Google และยังไม่มีข้อมูลโปรไฟล์
         pendingGoogleUser = user;
         const cleanName = user.displayName ? user.displayName.replace(/^[A-Z0-9_]+/, '').trim() : '';
         document.getElementById('modalFullName').value = cleanName;
+        if (modalOwnClassInput) modalOwnClassInput.value = '';
         modalAssignedRooms = [];
-        await fetchAvailableRoomsList();
-        updateModalChips();
+        modalManagedClassRooms = [];
+        if (allAvailableRooms.length === 0) await fetchAvailableRoomsList();
+        if (allAvailableClassRooms.length === 0) await fetchAvailableClassRoomsList();
+        renderAllOwnClassSelectors();
+        renderAllRoomSelectors();
+        renderAllClassRoomButtonGrids();
         if (googleSetupModal) googleSetupModal.style.display = 'flex';
       }
     } catch (err) {
@@ -939,12 +1115,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 📌 ยืนยันข้อมูล Modal
+  // 📌 ยืนยันข้อมูล Modal สำหรับ Google ครั้งแรก
   if (submitModalBtn) {
     submitModalBtn.onclick = async () => {
       const titleSelect = document.getElementById('modalTitle');
       const title = titleSelect ? titleSelect.value : '';
       const nameInput = document.getElementById('modalFullName').value.trim();
+      const ownClassVal = modalOwnClassInput ? modalOwnClassInput.value.trim() : '';
 
       if (!title) {
         await popupAlert("กรุณาเลือกคำนำหน้านามก่อนทำรายการครับ", "ข้อมูลไม่ครบถ้วน", "warning");
@@ -959,27 +1136,40 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const fullDisplayName = `${title}${nameInput}`;
+      const selectedClassRoomNames = modalManagedClassRooms.map(c => c.name).filter(Boolean);
+      const ownClassText = ownClassVal ? `\nชั้นเรียนของตัวเอง: ${ownClassVal}` : '';
       const roomsText = modalAssignedRooms.length > 0 ? `ห้อง ${modalAssignedRooms.join(', ')}` : 'ไม่ได้ระบุ';
+      const classRoomsText = selectedClassRoomNames.length > 0 ? `\nห้องเรียนที่ดูแล: ${selectedClassRoomNames.join(', ')}` : '';
 
       try {
         if (existingUserToUpdate) {
           const userDocRef = doc(db, "users", existingUserToUpdate.uid);
           await updateDoc(userDocRef, {
             name: fullDisplayName,
-            assignedRooms: modalAssignedRooms
+            ownClass: ownClassVal,
+            assignedRooms: modalAssignedRooms,
+            managedClassRooms: selectedClassRoomNames
           });
+
+          if (modalManagedClassRooms.length > 0) {
+            await syncUserClassRoomsToFirestore(existingUserToUpdate.uid, fullDisplayName, modalManagedClassRooms);
+          }
 
           if (googleSetupModal) googleSetupModal.style.display = 'none';
           await popupAlert(
-            `ห้องที่รับผิดชอบ: ${roomsText}\n\nระบบจะทำการเข้าสู่ระบบให้อัตโนมัติ`,
+            `ห้องที่รับผิดชอบ: ${roomsText}${ownClassText}${classRoomsText}\n\nระบบจะทำการเข้าสู่ระบบให้อัตโนมัติ`,
             "อัปเดตข้อมูลสำเร็จ!",
             "success"
           );
 
           const currentUser = auth.currentUser;
           existingUserToUpdate = null;
+          if (modalOwnClassInput) modalOwnClassInput.value = '';
           modalAssignedRooms = [];
-          updateModalChips();
+          modalManagedClassRooms = [];
+          renderAllOwnClassSelectors();
+          renderAllRoomSelectors();
+          renderAllClassRoomButtonGrids();
 
           if (currentUser) {
             await checkUserApproval(currentUser, false);
@@ -993,29 +1183,41 @@ document.addEventListener('DOMContentLoaded', () => {
             uid: pendingGoogleUser.uid,
             name: fullDisplayName,
             email: pendingGoogleUser.email,
+            ownClass: ownClassVal,
             assignedRooms: modalAssignedRooms,
+            managedClassRooms: selectedClassRoomNames,
             role: 'inspector',
             isApproved: false,
             emailVerified: true,
             createdAt: serverTimestamp()
           });
 
+          if (modalManagedClassRooms.length > 0) {
+            await syncUserClassRoomsToFirestore(pendingGoogleUser.uid, fullDisplayName, modalManagedClassRooms);
+          }
+
           if (googleSetupModal) googleSetupModal.style.display = 'none';
 
           localStorage.setItem('isInspectorLoggedIn', 'false');
           localStorage.removeItem('inspectorName');
           localStorage.removeItem('userRole');
+          localStorage.removeItem('ownClass');
           localStorage.removeItem('assignedRooms');
+          localStorage.removeItem('managedClassRooms');
           await signOut(auth).catch(() => {});
 
           await popupAlert(
-            `ชื่อผู้ใช้: ${fullDisplayName} (${pendingGoogleUser.email})\nห้องที่รับผิดชอบ: ${roomsText}\nสถานะ: [ผู้ตรวจสอบ - รออนุมัติสิทธิ์]\n\nกรุณารอผู้ดูแลระบบอนุมัติสิทธิ์ก่อนเข้าใช้งาน`,
+            `ชื่อผู้ใช้: ${fullDisplayName} (${pendingGoogleUser.email})${ownClassText}\nห้องที่รับผิดชอบ: ${roomsText}${classRoomsText}\nสถานะ: [ผู้ตรวจสอบ - รออนุมัติสิทธิ์]\n\nกรุณารอผู้ดูแลระบบอนุมัติสิทธิ์ก่อนเข้าใช้งาน`,
             "ส่งคำขอลงทะเบียนเรียบร้อยแล้ว!",
             "success"
           );
           pendingGoogleUser = null;
+          if (modalOwnClassInput) modalOwnClassInput.value = '';
           modalAssignedRooms = [];
-          updateModalChips();
+          modalManagedClassRooms = [];
+          renderAllOwnClassSelectors();
+          renderAllRoomSelectors();
+          renderAllClassRoomButtonGrids();
         }
       } catch (err) {
         console.error("Error saving setup:", err);
@@ -1087,13 +1289,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 📌 Register ด้วย Email / Password
-  // จะยังไม่บันทึกคำขออนุมัติลงฐานข้อมูลจนกว่าผู้ใช้จะกดยืนยันลิงก์ในอีเมลจริงแล้วกลับมาล็อกอิน
   if (submitRegisterBtn) {
     submitRegisterBtn.onclick = async () => {
       if (regErrorMsg) regErrorMsg.style.display = 'none';
       const titleSelect = document.getElementById('regTitle');
       const title = titleSelect ? titleSelect.value : '';
       const nameInput = document.getElementById('regFullName').value.trim();
+      const ownClassVal = regOwnClassInput ? regOwnClassInput.value.trim() : '';
       const email = document.getElementById('regEmail').value.trim();
       const password = document.getElementById('regPassword').value.trim();
 
@@ -1141,17 +1343,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const fullDisplayName = `${title}${nameInput}`;
 
-        // สร้างบัญชี Auth และส่งอีเมลยืนยันตัวตนไปยังกล่องจดหมายจริง
         const userCredential = await createUserWithEmailAndPassword(auth, emailCheck.email, password);
         const user = userCredential.user;
 
         await updateProfile(user, { displayName: fullDisplayName }).catch(() => {});
 
-        // เก็บข้อมูลร่างไว้ชั่วคราว (ยังไม่ส่งคำขออนุมัติเข้า Firestore จนกว่าจะยืนยันอีเมลจริง)
         localStorage.setItem(`pending_reg_${user.uid}`, JSON.stringify({
           name: fullDisplayName,
-          assignedRooms: [...registerAssignedRooms]
+          ownClass: ownClassVal,
+          assignedRooms: [...registerAssignedRooms],
+          managedClassRooms: [...registerManagedClassRooms]
         }));
+
+        if (registerManagedClassRooms.length > 0) {
+          await syncUserClassRoomsToFirestore(user.uid, fullDisplayName, registerManagedClassRooms);
+        }
 
         auth.languageCode = 'th';
         await sendEmailVerification(user);
@@ -1159,7 +1365,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         await popupAlert(
           `ระบบได้ส่งลิงก์ยืนยันตัวตนไปที่อีเมล:\n${emailCheck.email}\n\n` +
-          `หากกรอกอีเมลที่ไม่มีอยู่จริง จะไม่สามารถรับลิงก์ยืนยันและจะไม่มีการส่งคำขอสมัครสมาชิกเข้าระบบ\n\n` +
           `ขั้นตอนถัดไป:\n` +
           `1. เปิดอีเมลของคุณแล้วกดลิงก์ยืนยันตัวตน\n` +
           `2. กลับมาเข้าสู่ระบบอีกครั้งเพื่อส่งคำขออนุมัติให้ผู้ดูแลระบบ`,
@@ -1169,13 +1374,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (titleSelect) titleSelect.value = '';
         document.getElementById('regFullName').value = '';
+        if (regOwnClassInput) regOwnClassInput.value = '';
         document.getElementById('regEmail').value = '';
         document.getElementById('regPassword').value = '';
+        if (regRoomInput) regRoomInput.value = '';
         registerAssignedRooms = [];
-        updateRegChips();
+        registerManagedClassRooms = [];
+        renderAllOwnClassSelectors();
+        renderAllRoomSelectors();
+        renderAllClassRoomButtonGrids();
 
-        registerSection.style.display = 'none';
-        loginSection.style.display = 'block';
+        switchAuthTab('login');
         document.getElementById('loginEmail').value = emailCheck.email;
       } catch (error) {
         console.error("Registration Error:", error);
@@ -1201,7 +1410,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // Login / Register ด้วย Google (Google ยืนยันตัวตนอีเมลจริงให้อัตโนมัติ 100%)
+  // Login / Register ด้วย Google
   const handleGoogleAuth = async () => {
     if (loginErrorMsg) loginErrorMsg.style.display = 'none';
     try {
@@ -1223,4 +1432,5 @@ document.addEventListener('DOMContentLoaded', () => {
   if (googleRegisterBtn) googleRegisterBtn.onclick = handleGoogleAuth;
 
   fetchAvailableRoomsList();
+  fetchAvailableClassRoomsList();
 });

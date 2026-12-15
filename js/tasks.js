@@ -1,11 +1,11 @@
 // ============================================================================
 // ระบบติดตามงานและรายงานความคืบหน้า (js/tasks.js)
+// - เชื่อมต่อภารกิจหลักประจำวัน "ตรวจเช็กความเรียบร้อยห้องเรียน" ไปยังหน้า inspection.html
+// - นับจำนวนห้องทั้งหมด / ตรวจเสร็จแล้ว / ตรวจสอบสถานะ "บันทึกตรวจเสร็จสิ้น" (ถึงแม้ 100% แต่ยังไม่กดบันทึก งานก็ยังไม่ถือว่าเสร็จ)
+// - แยกเงื่อนไขงานจันทร์–ศุกร์ (ยกเว้นวันหยุดราชการ) กับวันเสาร์–อาทิตย์ (วันพิเศษไม่บังคับ) ไม่มีสถานะงานล่าช้า
 // - รองรับทั้งสิทธิ์หลัก (canAssignTasks) และสิทธิ์ย่อย (Sub-Permissions) ของบริการ
 // - ซิงก์ป้าย "กลุ่มสิทธิ์" (permissionTemplateName) และสีป้ายจาก settings/permission_config
 // - รองรับการแนบรูปภาพรายงานความคืบหน้า พร้อมจำกัดจำนวนไฟล์ ขนาดไฟล์ และบีบอัดรูปอัตโนมัติ
-// - รองรับการส่งรายงานซ้ำที่เปอร์เซ็นต์เดิม และลบประวัติความคืบหน้าเฉพาะรายการที่เลือกโดยไม่กระทบรายการอื่น
-// - แยกสถานะ "งานล่าช้า" (สีแดง - ยังไม่เสร็จและเลยกำหนด) กับ "ส่งงานล่าช้า" (สีเหลือง - เสร็จ 100% หลังเลยกำหนด)
-// - ใช้ Custom Popup Modal แทน alert() / confirm() มาตรฐานของเบราว์เซอร์ทุกจุด (รวมถึงในหน้าตั้งค่า)
 // - ซิงก์ข้อมูลงานลง localStorage (assigned_tasks_sync) เพื่อเชื่อมกับหน้าปฏิทินทันที
 // ============================================================================
 
@@ -70,6 +70,17 @@ let unsubscribePermConfig = null;
 let overdueRefreshTimer = null;
 let isAuthReadyChecked = false;
 let authGraceTimer = null;
+
+// ============================================================================
+// State สำหรับงานประจำหลัก: ตรวจเช็กความเรียบร้อยห้องเรียน (เชื่อม inspection.html)
+// ============================================================================
+const THAI_DAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+let routineInspectionDate = new Date();
+let masterRoomTemplateMap = {};
+let currentRoutineReportData = null;
+let routineForceAllRoomsScope = false;
+let unsubscribeRoomTemplate = null;
+let unsubscribeRoutineReport = null;
 
 // DOM Elements
 const openCreateTaskBtn = document.getElementById("openCreateTaskBtn");
@@ -661,6 +672,36 @@ function canAssignOrManageTasks() {
   return isAdminUser() || canCreateTasks() || canEditTasks() || canDeleteTasks();
 }
 
+function canViewAllInspectionRooms() {
+  if (currentUserRole === "admin") return true;
+  const servicePerms =
+    currentUserProfile?.servicePermissions &&
+    typeof currentUserProfile.servicePermissions.inspection === "object"
+      ? currentUserProfile.servicePermissions.inspection
+      : {};
+  if (typeof servicePerms.canViewAllRooms === "boolean") {
+    return servicePerms.canViewAllRooms;
+  }
+  return hasSubPermission(["canViewAllRooms", "inspection:canViewAllRooms"]);
+}
+
+function canViewPastInspectionReports() {
+  if (currentUserRole === "admin") return true;
+  const servicePerms =
+    currentUserProfile?.servicePermissions &&
+    typeof currentUserProfile.servicePermissions.inspection === "object"
+      ? currentUserProfile.servicePermissions.inspection
+      : {};
+  if (typeof servicePerms.canViewReports === "boolean") {
+    return servicePerms.canViewReports;
+  }
+  const perms = getEffectivePermissions();
+  if (typeof perms.canViewReports === "boolean") {
+    return perms.canViewReports;
+  }
+  return true;
+}
+
 function getPermissionGroupBadgeHtml(userObj) {
   if (!userObj) return "";
   if (userObj.role === "admin") {
@@ -874,7 +915,496 @@ function ensureImpersonationBanner() {
 }
 
 // ============================================================================
-// 2. เชื่อมต่อธีม มืด/สว่าง สีหลัก และโปรไฟล์ร่วมกับ settings_modal.js
+// 2. งานประจำหลัก: ระบบเชื่อมข้อมูลตรวจห้องเรียนประจำวัน (inspection.html)
+// ============================================================================
+function getRoutineDateKey(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function isSameCalendarDay(d1, d2) {
+  return (
+    d1.getFullYear() === d2.getFullYear() &&
+    d1.getMonth() === d2.getMonth() &&
+    d1.getDate() === d2.getDate()
+  );
+}
+
+function isDateEarlierThanToday(targetDate) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const check = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+  return check.getTime() < today.getTime();
+}
+
+function formatRoutineRoomDisplayName(rawName) {
+  const clean = String(rawName || "").trim();
+  if (!clean) return "";
+  return clean.startsWith("ห้อง") ? clean : `ห้อง ${clean}`;
+}
+
+function normalizeRoomCode(rawName) {
+  return String(rawName || "")
+    .trim()
+    .replace(/^ห้อง\s*/g, "")
+    .trim()
+    .toUpperCase();
+}
+
+function getUserAssignedRoomsList() {
+  if (Array.isArray(currentUserProfile?.assignedRooms)) {
+    return currentUserProfile.assignedRooms.filter(Boolean);
+  }
+  try {
+    const parsed = JSON.parse(localStorage.getItem("assignedRooms") || "[]");
+    return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function getUserNoAssignedRoomsFlag() {
+  if (typeof currentUserProfile?.noAssignedRooms === "boolean") {
+    return currentUserProfile.noAssignedRooms && getUserAssignedRoomsList().length === 0;
+  }
+  return localStorage.getItem("noAssignedRooms") === "true" && getUserAssignedRoomsList().length === 0;
+}
+
+function startListeningRoomTemplateForRoutine() {
+  if (unsubscribeRoomTemplate) unsubscribeRoomTemplate();
+  unsubscribeRoomTemplate = onSnapshot(
+    doc(db, "settings", "room_template"),
+    (snap) => {
+      if (snap.exists() && snap.data().rooms && typeof snap.data().rooms === "object") {
+        masterRoomTemplateMap = snap.data().rooms;
+      } else {
+        masterRoomTemplateMap = {};
+      }
+      renderRoutineInspectionCard();
+    },
+    (err) => {
+      console.warn("Listen room_template for routine warning:", err);
+    }
+  );
+}
+
+function startListeningRoutineInspectionReport(dateObj) {
+  if (unsubscribeRoutineReport) unsubscribeRoutineReport();
+  const dateKey = getRoutineDateKey(dateObj);
+  unsubscribeRoutineReport = onSnapshot(
+    doc(db, "reports", dateKey),
+    (snap) => {
+      if (snap.exists()) {
+        currentRoutineReportData = snap.data();
+      } else {
+        currentRoutineReportData = null;
+      }
+      renderRoutineInspectionCard();
+    },
+    (err) => {
+      console.warn("Listen routine report warning:", err);
+      currentRoutineReportData = null;
+      renderRoutineInspectionCard();
+    }
+  );
+}
+
+function getRoutineTargetRooms() {
+  const reportRooms =
+    currentRoutineReportData?.rooms && typeof currentRoutineReportData.rooms === "object"
+      ? currentRoutineReportData.rooms
+      : {};
+
+  // รวมรายการห้องจาก template หลัก และรายงานของวันนั้น
+  const mergedRoomsMap = {};
+  Object.entries(masterRoomTemplateMap || {}).forEach(([id, r]) => {
+    mergedRoomsMap[id] = { id, ...r, ...(reportRooms[id] || {}) };
+  });
+  Object.entries(reportRooms).forEach(([id, r]) => {
+    if (!mergedRoomsMap[id]) {
+      mergedRoomsMap[id] = { id, ...r };
+    }
+  });
+
+  const allRoomsSorted = Object.values(mergedRoomsMap).sort((a, b) => {
+    const nameA = a.name || a.id || "";
+    const nameB = b.name || b.id || "";
+    const numA = parseInt((nameA.match(/\d+/) || [0])[0], 10);
+    const numB = parseInt((nameB.match(/\d+/) || [0])[0], 10);
+    if (numA !== numB) return numA - numB;
+    return nameA.localeCompare(nameB, "th", { numeric: true, sensitivity: "base" });
+  });
+
+  const assignedList = getUserAssignedRoomsList();
+  const noAssignedFlag = getUserNoAssignedRoomsFlag();
+  const allowAllRooms = canViewAllInspectionRooms();
+
+  const toggleScopeBtn = document.getElementById("routineToggleScopeBtn");
+  const scopeBadge = document.getElementById("routineScopeBadge");
+
+  // หากมีทั้งสิทธิ์ดูทุกห้องและมีห้องส่วนตัว สามารถสลับดูระหว่าง "ห้องของฉัน" กับ "ทุกห้องในโรงเรียน" ได้
+  if (toggleScopeBtn) {
+    if (allowAllRooms && assignedList.length > 0 && allRoomsSorted.length > 0) {
+      toggleScopeBtn.style.display = "inline-flex";
+      const labelSpan = toggleScopeBtn.querySelector("span");
+      if (labelSpan) {
+        labelSpan.textContent = routineForceAllRoomsScope
+          ? `ดูเฉพาะห้องของฉัน (${assignedList.length} ห้อง)`
+          : `ดูภาพรวมทุกห้อง (${allRoomsSorted.length} ห้อง)`;
+      }
+    } else {
+      toggleScopeBtn.style.display = "none";
+      routineForceAllRoomsScope = false;
+    }
+  }
+
+  // กรณีแอดมินหรือผู้บริหารที่ไม่ได้ระบุห้องดูแลส่วนตัว แต่มีสิทธิ์ดูทุกห้อง -> แสดงทุกห้องในโรงเรียน
+  if (allowAllRooms && (assignedList.length === 0 || routineForceAllRoomsScope)) {
+    if (scopeBadge) {
+      scopeBadge.innerHTML = `<i class="fa-solid fa-building"></i> ภาพรวมทุกห้องในโรงเรียน (${allRoomsSorted.length} ห้อง)`;
+    }
+    return {
+      rooms: allRoomsSorted,
+      isNoAssignedMode: false,
+      scopeMode: "all"
+    };
+  }
+
+  if (scopeBadge) {
+    scopeBadge.innerHTML = `<i class="fa-solid fa-user-check"></i> ห้องที่ฉันรับผิดชอบดูแล`;
+  }
+
+  if (noAssignedFlag && assignedList.length === 0) {
+    return {
+      rooms: [],
+      isNoAssignedMode: true,
+      scopeMode: "none"
+    };
+  }
+
+  const normalizedAssignedSet = new Set(assignedList.map((code) => normalizeRoomCode(code)));
+  const matchedRooms = allRoomsSorted.filter((room) => {
+    const rCode = normalizeRoomCode(room.name || room.id);
+    const idCode = normalizeRoomCode(room.id);
+    return normalizedAssignedSet.has(rCode) || normalizedAssignedSet.has(idCode);
+  });
+
+  // กรณีผู้ใช้ระบุเลขห้องไว้ในโปรไฟล์ แต่ยังไม่มีห้องนั้นใน room_template
+  assignedList.forEach((rawAssigned) => {
+    const code = normalizeRoomCode(rawAssigned);
+    const alreadyExists = matchedRooms.some(
+      (r) => normalizeRoomCode(r.name || r.id) === code || normalizeRoomCode(r.id) === code
+    );
+    if (!alreadyExists && code) {
+      matchedRooms.push({
+        id: `custom_${code}`,
+        name: formatRoutineRoomDisplayName(rawAssigned),
+        items: {}
+      });
+    }
+  });
+
+  return {
+    rooms: matchedRooms,
+    isNoAssignedMode: false,
+    scopeMode: "mine"
+  };
+}
+
+function getSingleRoomCheckedItemsCount(room) {
+  if (!room || !room.items) return 0;
+  let count = 0;
+  if (room.items.light?.closed !== null && room.items.light?.closed !== undefined) count++;
+  if (room.items.breaker?.closed !== null && room.items.breaker?.closed !== undefined) count++;
+  if (room.items.air?.closed !== null && room.items.air?.closed !== undefined) count++;
+  return count;
+}
+
+function renderRoutineInspectionCard() {
+  const sectionEl = document.getElementById("routineInspectionSection");
+  if (!sectionEl) return;
+
+  const dateKey = getRoutineDateKey(routineInspectionDate);
+  const dayOfWeek = routineInspectionDate.getDay(); // 0 = อาทิตย์, 6 = เสาร์
+  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+  const isToday = isSameCalendarDay(routineInspectionDate, new Date());
+
+  const dayName = THAI_DAY_NAMES[dayOfWeek];
+  const dd = String(routineInspectionDate.getDate()).padStart(2, "0");
+  const mm = String(routineInspectionDate.getMonth() + 1).padStart(2, "0");
+  const yyyyBE = routineInspectionDate.getFullYear() + 543;
+
+  const dateTextEl = document.getElementById("routineDateText");
+  if (dateTextEl) {
+    dateTextEl.textContent = `${isToday ? "วันนี้ • " : ""}${dayName} ${dd}/${mm}/${yyyyBE}`;
+  }
+
+  // ปรับปุ่มย้อนวันหากไม่มีสิทธิ์ดูข้อมูลย้อนหลัง
+  const prevBtn = document.getElementById("routinePrevDateBtn");
+  if (prevBtn) {
+    const prevDate = new Date(routineInspectionDate);
+    prevDate.setDate(prevDate.getDate() - 1);
+    const blockedPrev = !canViewPastInspectionReports() && isDateEarlierThanToday(prevDate);
+    prevBtn.style.opacity = blockedPrev ? "0.4" : "1";
+    prevBtn.title = blockedPrev ? "คุณไม่มีสิทธิ์ดูข้อมูลย้อนหลัง" : "วันก่อนหน้า";
+  }
+
+  // ปรับป้ายแสดงประเภทวัน (จันทร์–ศุกร์ vs เสาร์–อาทิตย์)
+  const dayTypeBadge = document.getElementById("routineDayTypeBadge");
+  if (dayTypeBadge) {
+    if (isWeekend) {
+      dayTypeBadge.className = "routine-day-pill weekend";
+      dayTypeBadge.innerHTML = `<i class="fa-solid fa-mug-hot"></i> วันหยุดเสาร์–อาทิตย์ (วันพิเศษ • ไม่บังคับ)`;
+    } else {
+      dayTypeBadge.className = "routine-day-pill weekday";
+      dayTypeBadge.innerHTML = `<i class="fa-solid fa-calendar-week"></i> จันทร์–ศุกร์ (หากเป็นวันหยุดราชการไม่บังคับ)`;
+    }
+  }
+
+  // อัปเดตลิงก์ไปหน้าตรวจห้องเรียนพร้อมส่งวันที่ไปด้วย
+  const goBtn = document.getElementById("goToInspectionPageBtn");
+  const goBtnLabel = document.getElementById("goToInspectionBtnLabel");
+  if (goBtn) {
+    goBtn.href = `inspection.html?date=${dateKey}`;
+  }
+
+  const { rooms: targetRooms, isNoAssignedMode } = getRoutineTargetRooms();
+  const isDaySavedCompleted = currentRoutineReportData?.isCompleted === true;
+  const completedTimeStr = currentRoutineReportData?.completedTime || "";
+
+  const totalRooms = targetRooms.length;
+  let doneRooms = 0;
+  let partialRooms = 0;
+
+  targetRooms.forEach((room) => {
+    const checkedItems = getSingleRoomCheckedItemsCount(room);
+    if (checkedItems === 3) {
+      doneRooms++;
+    } else if (checkedItems > 0) {
+      partialRooms++;
+    }
+  });
+
+  const remainRooms = Math.max(0, totalRooms - doneRooms);
+  const percent = totalRooms > 0 ? Math.round((doneRooms / totalRooms) * 100) : 0;
+
+  const totalEl = document.getElementById("routineTotalRoomsCount");
+  const doneEl = document.getElementById("routineDoneRoomsCount");
+  const remainEl = document.getElementById("routineRemainRoomsCount");
+  const subCountEl = document.getElementById("routineRoomsSubCount");
+
+  if (totalEl) totalEl.textContent = totalRooms;
+  if (doneEl) doneEl.textContent = doneRooms;
+  if (remainEl) remainEl.textContent = remainRooms;
+  if (subCountEl) subCountEl.textContent = `ตรวจเสร็จแล้ว ${doneRooms}/${totalRooms} ห้อง`;
+
+  const progressSummaryEl = document.getElementById("routineProgressSummaryText");
+  const progressPercentEl = document.getElementById("routineProgressPercentText");
+  const progressFillEl = document.getElementById("routineProgressFill");
+
+  if (progressSummaryEl) {
+    if (totalRooms === 0) {
+      progressSummaryEl.textContent = isNoAssignedMode
+        ? "ตั้งค่าเป็นไม่มีห้องที่ต้องรับผิดชอบ"
+        : "ยังไม่ได้กำหนดห้องเรียนที่รับผิดชอบ";
+    } else {
+      progressSummaryEl.textContent = `มีทั้งหมด ${totalRooms} ห้อง • ตรวจเสร็จแล้ว ${doneRooms} ห้อง${
+        partialRooms > 0 ? ` (ตรวจค้างบางรายการ ${partialRooms} ห้อง)` : ""
+      }`;
+    }
+  }
+  if (progressPercentEl) progressPercentEl.textContent = `${percent}%`;
+  if (progressFillEl) {
+    progressFillEl.style.width = `${percent}%`;
+    progressFillEl.className = "routine-progress-fill";
+    if (isDaySavedCompleted) {
+      progressFillEl.classList.add("is-saved-done");
+    } else if (totalRooms > 0 && doneRooms === totalRooms) {
+      progressFillEl.classList.add("is-awaiting-save");
+    } else if (doneRooms > 0 || partialRooms > 0) {
+      progressFillEl.classList.add("is-partial");
+    }
+  }
+
+  // ประเมินสถานะหลัก (ไม่มีสถานะ "ล่าช้า" เด็ดขาด!)
+  const overallBadge = document.getElementById("routineOverallStatusBadge");
+  const saveBox = document.getElementById("routineSaveStatusBox");
+  const saveIcon = document.getElementById("routineSaveStatusIcon");
+  const saveText = document.getElementById("routineSaveStatusText");
+  const cardEl = document.getElementById("routineInspectionCard");
+
+  if (cardEl) {
+    cardEl.classList.remove("state-completed", "state-awaiting-save", "state-incomplete", "state-not-inspected");
+  }
+
+  if (isDaySavedCompleted) {
+    // 1. กดปุ่ม "บันทึกตรวจเสร็จสิ้น" แล้ว -> เสร็จสมบูรณ์
+    if (cardEl) cardEl.classList.add("state-completed");
+    if (overallBadge) {
+      overallBadge.className = "routine-status-badge status-completed";
+      overallBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i> เสร็จสิ้นแล้ว (บันทึกเรียบร้อย)`;
+    }
+    if (saveBox && saveIcon && saveText) {
+      saveBox.className = "routine-save-status-box state-saved";
+      saveIcon.className = "fa-solid fa-circle-check";
+      saveText.innerHTML = `<strong>สถานะการบันทึก: บันทึกตรวจเสร็จสิ้นแล้ว</strong>${
+        completedTimeStr ? ` (เวลา ${escapeHtml(completedTimeStr)})` : ""
+      }`;
+    }
+    if (goBtnLabel) goBtnLabel.textContent = "ดูผลการตรวจห้องเรียน";
+  } else if (totalRooms > 0 && doneRooms === totalRooms) {
+    // 2. ตรวจครบทุกห้อง 100% แล้ว แต่ "ยังไม่กดบันทึก" -> งานยังไม่ถือว่าเสร็จ!
+    if (cardEl) cardEl.classList.add("state-awaiting-save");
+    if (overallBadge) {
+      overallBadge.className = "routine-status-badge status-awaiting-save";
+      overallBadge.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> ยังไม่กดบันทึก (ตรวจครบ 100%)`;
+    }
+    if (saveBox && saveIcon && saveText) {
+      saveBox.className = "routine-save-status-box state-warning-save";
+      saveIcon.className = "fa-solid fa-triangle-exclamation";
+      saveText.innerHTML = `<strong>ตรวจครบทุกห้องแล้ว (100%) แต่ "ยังไม่ได้กดบันทึกตรวจเสร็จสิ้น"</strong> — งานนี้ยังไม่ถือว่าเสร็จ กรุณากดปุ่มบันทึกในหน้าตรวจห้องเรียน`;
+    }
+    if (goBtnLabel) goBtnLabel.textContent = "ไปกดบันทึกตรวจเสร็จสิ้น";
+  } else if (doneRooms > 0 || partialRooms > 0) {
+    // 3. ตรวจไปบางห้องแต่ยังไม่ครบ -> "ตรวจไม่เสร็จ" (ไม่มีสถานะล่าช้า)
+    if (cardEl) cardEl.classList.add("state-incomplete");
+    if (overallBadge) {
+      overallBadge.className = "routine-status-badge status-incomplete";
+      overallBadge.innerHTML = `<i class="fa-solid fa-list-check"></i> ตรวจไม่เสร็จ (${doneRooms}/${totalRooms} ห้อง)`;
+    }
+    if (saveBox && saveIcon && saveText) {
+      saveBox.className = "routine-save-status-box state-unsaved";
+      saveIcon.className = "fa-solid fa-clock";
+      saveText.innerHTML = `<strong>สถานะการบันทึก: ยังไม่ได้บันทึก</strong> — ตรวจเสร็จแล้ว ${doneRooms} จาก ${totalRooms} ห้อง (คงเหลืออีก ${remainRooms} ห้อง)`;
+    }
+    if (goBtnLabel) goBtnLabel.textContent = `ไปตรวจห้องเรียนต่อ (เหลือ ${remainRooms} ห้อง)`;
+  } else {
+    // 4. ยังไม่ได้ตรวจเลย -> "ไม่ได้ตรวจ" (ถ้าเสาร์-อาทิตย์ระบุว่าเป็นวันหยุดไม่บังคับ)
+    if (cardEl) cardEl.classList.add("state-not-inspected");
+    if (overallBadge) {
+      overallBadge.className = "routine-status-badge status-not-inspected";
+      overallBadge.innerHTML = isWeekend
+        ? `<i class="fa-solid fa-calendar-day"></i> ไม่ได้ตรวจ (วันหยุดไม่บังคับ)`
+        : `<i class="fa-regular fa-circle-xmark"></i> ไม่ได้ตรวจ`;
+    }
+    if (saveBox && saveIcon && saveText) {
+      saveBox.className = "routine-save-status-box state-unsaved";
+      saveIcon.className = "fa-solid fa-circle-info";
+      if (totalRooms === 0) {
+        saveText.innerHTML = isNoAssignedMode
+          ? `บัญชีของคุณตั้งค่าเป็น <strong>"ไม่มีห้องที่ต้องรับผิดชอบ"</strong> (หากมีห้องดูแล สามารถเพิ่มได้ที่ปุ่ม ตั้งค่า)`
+          : `ยังไม่มีรายการห้องเรียนที่ระบุในโปรไฟล์ของคุณ (สามารถเลือกห้องที่รับผิดชอบได้ที่ปุ่ม <strong>ตั้งค่า</strong>)`;
+      } else if (isWeekend) {
+        saveText.innerHTML = `<strong>สถานะการบันทึก: ยังไม่ได้บันทึก (ไม่ได้ตรวจ)</strong> — วันเสาร์–อาทิตย์เป็นวันหยุดปกติ ไม่บังคับตรวจ (ยกเว้นกรณีมีกิจกรรมพิเศษ)`;
+      } else {
+        saveText.innerHTML = `<strong>สถานะการบันทึก: ยังไม่ได้บันทึก (ไม่ได้ตรวจ)</strong> — มีห้องที่ต้องตรวจทั้งหมด ${totalRooms} ห้อง (หากตรงกับวันหยุดราชการถือเป็นวันหยุด ไม่มีสถานะล่าช้า)`;
+      }
+    }
+    if (goBtnLabel) goBtnLabel.textContent = "ไปหน้าตรวจห้องเรียน";
+  }
+
+  // แสดงชิปสถานะรายห้อง
+  const chipsContainer = document.getElementById("routineRoomsChipsContainer");
+  if (chipsContainer) {
+    if (targetRooms.length === 0) {
+      chipsContainer.innerHTML = `
+        <div class="routine-empty-rooms">
+          <span>${isNoAssignedMode ? "ไม่มีห้องเรียนในความรับผิดชอบ" : "ยังไม่ได้เลือกห้องเรียนที่รับผิดชอบ"}</span>
+          <button type="button" id="routineOpenSettingsQuickBtn" class="mini-pill-btn" style="margin-left: 6px;">
+            <i class="fa-solid fa-gear"></i> ตั้งค่าห้องดูแล
+          </button>
+        </div>
+      `;
+      const quickSettingsBtn = document.getElementById("routineOpenSettingsQuickBtn");
+      if (quickSettingsBtn) {
+        quickSettingsBtn.onclick = () => document.getElementById("settingsBtn")?.click();
+      }
+    } else {
+      chipsContainer.innerHTML = targetRooms
+        .map((room) => {
+          const rName = formatRoutineRoomDisplayName(room.name || room.id);
+          const checkedCount = getSingleRoomCheckedItemsCount(room);
+          let chipCls = "room-pending";
+          let statusIcon = `<i class="fa-regular fa-circle"></i>`;
+          let countTag = `0/3`;
+
+          if (checkedCount === 3) {
+            chipCls = "room-done";
+            statusIcon = `<i class="fa-solid fa-circle-check"></i>`;
+            countTag = isDaySavedCompleted ? "บันทึกแล้ว" : "ครบ 3/3";
+          } else if (checkedCount > 0) {
+            chipCls = "room-partial";
+            statusIcon = `<i class="fa-solid fa-circle-half-stroke"></i>`;
+            countTag = `${checkedCount}/3`;
+          }
+
+          return `
+            <a href="inspection.html?date=${dateKey}" class="routine-room-chip ${chipCls}" title="คลิกเพื่อไปตรวจ ${escapeHtml(rName)}">
+              ${statusIcon}
+              <span>${escapeHtml(rName)}</span>
+              <span class="room-chip-sub">${countTag}</span>
+            </a>
+          `;
+        })
+        .join("");
+    }
+  }
+}
+
+function bindRoutineInspectionEvents() {
+  const prevBtn = document.getElementById("routinePrevDateBtn");
+  const nextBtn = document.getElementById("routineNextDateBtn");
+  const todayBtn = document.getElementById("routineTodayBtn");
+  const toggleScopeBtn = document.getElementById("routineToggleScopeBtn");
+
+  if (prevBtn) {
+    prevBtn.onclick = async () => {
+      const target = new Date(routineInspectionDate);
+      target.setDate(target.getDate() - 1);
+      if (!canViewPastInspectionReports() && isDateEarlierThanToday(target)) {
+        await showPopupAlert(
+          "คุณไม่มีสิทธิ์ดูข้อมูลการตรวจห้องเรียนย้อนหลัง (ดูได้เฉพาะวันที่ปัจจุบัน)",
+          "จำกัดสิทธิ์การดูย้อนหลัง",
+          "warning"
+        );
+        return;
+      }
+      routineInspectionDate = target;
+      startListeningRoutineInspectionReport(routineInspectionDate);
+      renderRoutineInspectionCard();
+    };
+  }
+
+  if (nextBtn) {
+    nextBtn.onclick = () => {
+      const target = new Date(routineInspectionDate);
+      target.setDate(target.getDate() + 1);
+      routineInspectionDate = target;
+      startListeningRoutineInspectionReport(routineInspectionDate);
+      renderRoutineInspectionCard();
+    };
+  }
+
+  if (todayBtn) {
+    todayBtn.onclick = () => {
+      routineInspectionDate = new Date();
+      startListeningRoutineInspectionReport(routineInspectionDate);
+      renderRoutineInspectionCard();
+    };
+  }
+
+  if (toggleScopeBtn) {
+    toggleScopeBtn.onclick = () => {
+      routineForceAllRoomsScope = !routineForceAllRoomsScope;
+      renderRoutineInspectionCard();
+    };
+  }
+}
+
+// ============================================================================
+// 3. เชื่อมต่อธีม มืด/สว่าง สีหลัก และโปรไฟล์ร่วมกับ settings_modal.js
 // ============================================================================
 function setUnifiedTheme(themeMode) {
   const isDark = themeMode !== "light";
@@ -962,7 +1492,7 @@ function initSettingsModalBridge() {
       syncAppearanceBetweenNavAndModal();
     }
     if (
-      ["inspectorName", "userRole", "isApproved", "isImpersonating", "userPermissions"].includes(
+      ["inspectorName", "userRole", "isApproved", "isImpersonating", "userPermissions", "assignedRooms", "noAssignedRooms"].includes(
         e.key
       )
     ) {
@@ -970,6 +1500,7 @@ function initSettingsModalBridge() {
       currentUserName = localStorage.getItem("inspectorName") || currentUserName;
       currentUserRole = localStorage.getItem("userRole") || currentUserRole;
       updateHeaderUI();
+      renderRoutineInspectionCard();
       renderTasks();
     }
   });
@@ -979,9 +1510,16 @@ function initSettingsModalBridge() {
     if (newName) {
       currentUserName = newName;
       if (currentUserProfile) currentUserProfile.name = newName;
-      updateHeaderUI();
-      renderTasks();
     }
+    if (Array.isArray(e.detail?.assignedRooms)) {
+      if (currentUserProfile) currentUserProfile.assignedRooms = [...e.detail.assignedRooms];
+    }
+    if (typeof e.detail?.noAssignedRooms === "boolean") {
+      if (currentUserProfile) currentUserProfile.noAssignedRooms = e.detail.noAssignedRooms;
+    }
+    updateHeaderUI();
+    renderRoutineInspectionCard();
+    renderTasks();
   });
 }
 
@@ -994,7 +1532,7 @@ function escapeHtml(str) {
 }
 
 // ============================================================================
-// 3. ซิงก์ภาคเรียนปัจจุบันและกลุ่มสิทธิ์จาก settings
+// 4. ซิงก์ภาคเรียนปัจจุบันและกลุ่มสิทธิ์จาก settings
 // ============================================================================
 function applySemesterToUI(semVal) {
   centralCurrentSemester = String(semVal || "1").trim();
@@ -1068,7 +1606,7 @@ function startListeningPermissionTemplates() {
 }
 
 // ============================================================================
-// 4. Initialization & Auth State
+// 5. Initialization & Auth State
 // ============================================================================
 function initializeSessionWorkspace(user) {
   currentUser = user || auth.currentUser || null;
@@ -1080,6 +1618,8 @@ function initializeSessionWorkspace(user) {
   currentUserRole = localStorage.getItem("userRole") || "inspector";
 
   startListeningPermissionTemplates();
+  startListeningRoomTemplateForRoutine();
+  startListeningRoutineInspectionReport(routineInspectionDate);
 
   if (unsubscribeCurrentUserDoc) unsubscribeCurrentUserDoc();
   if (currentUserUid) {
@@ -1094,9 +1634,16 @@ function initializeSessionWorkspace(user) {
             localStorage.setItem("inspectorName", currentUserName);
             localStorage.setItem("userRole", currentUserRole);
             localStorage.setItem("userPermissions", JSON.stringify(currentUserProfile.permissions || {}));
+            if (Array.isArray(currentUserProfile.assignedRooms)) {
+              localStorage.setItem("assignedRooms", JSON.stringify(currentUserProfile.assignedRooms));
+            }
+            if (typeof currentUserProfile.noAssignedRooms === "boolean") {
+              localStorage.setItem("noAssignedRooms", String(currentUserProfile.noAssignedRooms));
+            }
           }
         }
         updateHeaderUI();
+        renderRoutineInspectionCard();
         if (canCreateTasks() && !unsubscribeUsers) {
           startListeningUsersForMultiSelect();
         }
@@ -1105,11 +1652,13 @@ function initializeSessionWorkspace(user) {
       (err) => {
         console.warn("โหลดโปรไฟล์ผู้ใช้ไม่สำเร็จ:", err);
         updateHeaderUI();
+        renderRoutineInspectionCard();
       }
     );
   }
 
   updateHeaderUI();
+  renderRoutineInspectionCard();
 
   if (canCreateTasks() || isAdminUser()) {
     startListeningUsersForMultiSelect();
@@ -1123,6 +1672,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initSettingsModalBridge();
   initGlobalConfigListener();
   ensureReportImageUploaderUI();
+  bindRoutineInspectionEvents();
   bindEvents();
 
   if (overdueRefreshTimer) clearInterval(overdueRefreshTimer);
@@ -1375,7 +1925,7 @@ function renderAssigneeMultiList() {
 }
 
 // ============================================================================
-// 5. แอดมินจัดการสิทธิ์ "หัวหน้างาน / ผู้มอบหมายงาน" (พร้อมแสดงกลุ่มสิทธิ์)
+// 6. แอดมินจัดการสิทธิ์ "หัวหน้างาน / ผู้มอบหมายงาน" (พร้อมแสดงกลุ่มสิทธิ์)
 // ============================================================================
 function openManageLeadersModal() {
   if (blockImpersonationAction("จัดการสิทธิ์หัวหน้างาน")) return;
@@ -1463,7 +2013,7 @@ function renderLeadersManageList() {
 }
 
 // ============================================================================
-// 6. การคำนวณวันมอบหมาย, เวลากำหนดส่ง, "งานล่าช้า" และ "ส่งงานล่าช้า"
+// 7. การคำนวณวันมอบหมาย, เวลากำหนดส่ง, "งานล่าช้า" และ "ส่งงานล่าช้า" (สำหรับงานมอบหมายทั่วไป)
 // ============================================================================
 function getTaskDueDateObj(task) {
   const raw = (task?.dueDateTime || task?.dueDate || "").trim();
@@ -1482,7 +2032,6 @@ function getTaskDueDateObj(task) {
   return new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59, 999);
 }
 
-// ตรวจสอบว่า "เสร็จสิ้นแล้ว แต่ส่งช้ากว่ากำหนด" (ส่งงานล่าช้า - สีเหลือง)
 function isTaskSubmittedLate(task) {
   if (!task) return false;
   const progress = typeof task.progress === "number" ? task.progress : 0;
@@ -1519,7 +2068,6 @@ function isTaskSubmittedLate(task) {
   return false;
 }
 
-// ตรวจสอบว่า "ยังไม่เสร็จ และเลยเวลาที่กำหนดส่งแล้ว" (งานล่าช้า - สีแดง)
 function isTaskOverdue(task) {
   if (!task) return false;
   const progress = typeof task.progress === "number" ? task.progress : 0;
@@ -1585,7 +2133,7 @@ function getTodayDateTimeInputValue(defaultHour = 16, defaultMinute = 30) {
 }
 
 // ============================================================================
-// 7. Listen & Render Tasks (Real-time + ซิงก์ไปปฏิทิน)
+// 8. Listen & Render Tasks (Real-time + ซิงก์ไปปฏิทิน)
 // ============================================================================
 function syncTasksCacheForCalendar(tasksArray) {
   try {
@@ -1678,8 +2226,8 @@ function renderTasks() {
         <i class="fa-regular fa-folder-open"></i>
         <p>${
           canViewAllTasks()
-            ? "ไม่พบรายการงานในหมวดนี้"
-            : "ยังไม่มีงานที่ได้รับมอบหมายในหมวดนี้"
+            ? "ไม่พบรายการงานที่ได้รับมอบหมายในหมวดนี้"
+            : "ยังไม่มีงานที่ได้รับมอบหมายเพิ่มเติมในหมวดนี้"
         }</p>
       </div>`;
     return;
@@ -1866,7 +2414,7 @@ function renderTasks() {
 }
 
 // ============================================================================
-// 8. Admin/Leader Create / Edit / Delete Task
+// 9. Admin/Leader Create / Edit / Delete Task
 // ============================================================================
 function openCreateTaskModal() {
   if (blockImpersonationAction("มอบหมายงาน")) return;
@@ -2040,7 +2588,7 @@ async function deleteTaskById(taskId) {
 }
 
 // ============================================================================
-// 9. Accept Task, Progress Tracking & Reporting Modal (รองรับซ้ำเปอร์เซ็นต์เดิม & ลบเฉพาะรายการ)
+// 10. Accept Task, Progress Tracking & Reporting Modal
 // ============================================================================
 function syncProgressPercentInputs(val) {
   const clamped = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
@@ -2388,10 +2936,8 @@ async function deleteProgressLogItem(taskId, originalIndex) {
   );
   if (!isConfirmed) return;
 
-  // ลบเฉพาะรายการที่เลือกเพียง 1 รายการตามตำแหน่งจริง (ไม่ตัดรายการอื่นออก)
   rawLogs.splice(originalIndex, 1);
 
-  // คำนวณเปอร์เซ็นต์ สถานะ และเวลาเสร็จสิ้นล่าสุดจากรายการสุดท้ายที่เหลืออยู่
   let latestProgress = 0;
   let latestStatus = "pending";
   let latestCompletedAtMs = null;
@@ -2435,7 +2981,7 @@ async function deleteProgressLogItem(taskId, originalIndex) {
 }
 
 // ============================================================================
-// 10. Events
+// 11. Events
 // ============================================================================
 function bindEvents() {
   if (openCreateTaskBtn) openCreateTaskBtn.onclick = openCreateTaskModal;

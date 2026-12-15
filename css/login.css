@@ -297,3 +297,139 @@ body {
   from { opacity: 0; transform: scale(0.9); }
   to { opacity: 1; transform: scale(1); }
 }
+
+/* 📌 แถบ Bar สลับหน้า Sign In / Sign Up */
+.auth-tab-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background-color: var(--input-bg);
+  border: 1px solid var(--modal-border);
+  border-radius: 14px;
+  padding: 5px;
+  margin-bottom: 22px;
+}
+
+.auth-tab-btn {
+  padding: 9px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--textarea-read);
+  font-size: 0.92rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: all 0.2s ease;
+}
+
+.auth-tab-btn:hover {
+  color: var(--text-main);
+}
+
+.auth-tab-btn.active {
+  background-color: var(--primary-green);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(46, 204, 113, 0.28);
+}
+
+.auth-tab-btn.active.register-tab {
+  background-color: #3498db;
+  box-shadow: 0 3px 10px rgba(52, 152, 219, 0.28);
+}
+
+/* 📌 กล่องปุ่มเลือกห้องที่ดูแลจากระบบ */
+.room-select-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 120px;
+  overflow-y: auto;
+  padding: 10px;
+  background-color: var(--input-bg);
+  border: 1px solid var(--modal-border);
+  border-radius: 10px;
+}
+
+.room-toggle-btn {
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--modal-border);
+  background-color: var(--card-bg);
+  color: var(--text-main);
+  font-size: 0.84rem;
+  font-weight: 400;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.18s ease;
+}
+
+.room-toggle-btn:hover {
+  border-color: var(--primary-green);
+  color: var(--primary-green);
+}
+
+.room-toggle-btn.selected {
+  background-color: var(--primary-green);
+  border-color: var(--primary-green);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.name-row {
+  display: grid;
+  grid-template-columns: 115px 1fr;
+  gap: 8px;
+}
+
+.password-input-wrap {
+  position: relative;
+}
+
+.password-input-wrap .custom-input {
+  padding-right: 40px;
+}
+
+.toggle-pwd-btn {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--textarea-read);
+  cursor: pointer;
+  font-size: 0.92rem;
+  transition: color 0.18s ease;
+}
+
+.toggle-pwd-btn:hover {
+  color: var(--text-main);
+}
+
+.btn-outline-cancel {
+  background-color: var(--input-bg);
+  color: var(--text-main);
+  border: 1px solid var(--modal-border);
+  flex: 1;
+}
+
+.btn-outline-cancel:hover {
+  border-color: var(--textarea-read);
+}
+
+@media (max-width: 520px) {
+  .back-to-main-btn {
+    position: static;
+    align-self: flex-start;
+    margin-bottom: 14px;
+  }
+  .login-page-container {
+    justify-content: flex-start;
+  }
+}

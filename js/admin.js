@@ -538,6 +538,21 @@ let tabConfigBtn, configTabSection, globalTermInput, globalYearInput, saveGlobal
 let adminAddRoomInput, adminAddRoomBtn, adminMasterRoomContainer;
 let masterRoomsData = {};
 
+const SCHEDULE_DAY_LABELS = {
+  mon: 'วันจันทร์',
+  tue: 'วันอังคาร',
+  wed: 'วันพุธ',
+  thu: 'วันพฤหัสบดี',
+  fri: 'วันศุกร์'
+};
+let activeMasterScheduleDay = ['mon', 'tue', 'wed', 'thu', 'fri'][new Date().getDay() - 1] || 'mon';
+let masterPresetsData = {
+  teachers: [],
+  subjects: [],
+  classGroups: [],
+  periodTimes: []
+};
+
 // ข้อมูลผู้ใช้ทั้งหมดและการเลือกหลายคน
 let cachedUsersMap = {};
 let selectedUserIdsSet = new Set();
@@ -587,7 +602,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         localStorage.setItem('inspectorName', backup.inspectorName || 'ผู้ดูแลระบบ');
         localStorage.setItem('userRole', 'admin');
         localStorage.setItem('isApproved', backup.isApproved || 'true');
+        localStorage.setItem('ownClass', backup.ownClass || '');
         localStorage.setItem('assignedRooms', backup.assignedRooms || '[]');
+        localStorage.setItem('managedClassRooms', backup.managedClassRooms || '[]');
         localStorage.setItem('userPermissions', backup.userPermissions || '{}');
         localStorage.setItem('allowedServices', backup.allowedServices || '[]');
         if (backup.currentUserId) localStorage.setItem('currentUserId', backup.currentUserId);
@@ -661,6 +678,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (adminAddRoomBtn) adminAddRoomBtn.onclick = handleAdminAddRoom;
 
+  const saveAllMasterSchedulesBtn = document.getElementById('saveAllMasterSchedulesBtn');
+  if (saveAllMasterSchedulesBtn) {
+    saveAllMasterSchedulesBtn.onclick = () => saveMasterSchedulesToFirestore(null);
+  }
+
+  const masterRoomSearchInput = document.getElementById('masterRoomSearchInput');
+  if (masterRoomSearchInput) {
+    masterRoomSearchInput.oninput = () => renderMasterRooms();
+  }
+
+  const copyDayScheduleBtn = document.getElementById('copyDayScheduleBtn');
+  if (copyDayScheduleBtn) {
+    copyDayScheduleBtn.onclick = handleCopyDaySchedule;
+  }
+
+  document.querySelectorAll('#masterScheduleDayTabs .schedule-day-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.day === activeMasterScheduleDay);
+    btn.onclick = () => {
+      activeMasterScheduleDay = btn.dataset.day;
+      document.querySelectorAll('#masterScheduleDayTabs .schedule-day-tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.day === activeMasterScheduleDay);
+      });
+      renderMasterRooms();
+    };
+  });
+
   if (adminAddRoomInput) {
     adminAddRoomInput.onkeydown = (e) => {
       const allowedControlKeys = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter'];
@@ -707,7 +750,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         localStorage.setItem('isInspectorLoggedIn', 'false');
         localStorage.removeItem('inspectorName');
         localStorage.removeItem('userRole');
+        localStorage.removeItem('ownClass');
         localStorage.removeItem('assignedRooms');
+        localStorage.removeItem('managedClassRooms');
         localStorage.removeItem('userPermissions');
         localStorage.removeItem('allowedServices');
         localStorage.removeItem('isImpersonating');
@@ -1850,10 +1895,24 @@ function setupTabNavigation() {
 }
 
 function setupUserInfo() {
-  const inspectorName = localStorage.getItem('inspectorName');
-  if (adminUserName) {
-    adminUserName.textContent = inspectorName ? `${inspectorName} (กดเพื่อออก)` : `ผู้ดูแลระบบ (กดเพื่อออก)`;
-  }
+  const updateAdminHeaderName = (nameOverride) => {
+    const inspectorName = nameOverride || localStorage.getItem('inspectorName');
+    if (adminUserName) {
+      adminUserName.textContent = inspectorName ? `${inspectorName} (กดเพื่อออก)` : `ผู้ดูแลระบบ (กดเพื่อออก)`;
+    }
+  };
+
+  updateAdminHeaderName();
+
+  window.addEventListener('appProfileUpdated', (e) => {
+    updateAdminHeaderName(e.detail?.name);
+  });
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'inspectorName') {
+      updateAdminHeaderName(e.newValue);
+    }
+  });
 }
 
 function initTheme() {
@@ -1906,20 +1965,157 @@ async function saveGlobalConfig() {
   }
 }
 
+function formatTeacherShortNameAdmin(rawName) {
+  if (!rawName) return '';
+  let clean = String(rawName).trim();
+  if (!clean || clean === 'ไม่ระบุ') return '';
+
+  const stripPrefixes = ["นางสาว", "อาจารย์", "นาย", "นาง", "ดร.", "ผศ.", "รศ.", "ศ.", "อ."];
+  const stripHonorifics = (str) => {
+    let s = str.trim();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const prefix of stripPrefixes) {
+        if (s.startsWith(prefix)) {
+          s = s.substring(prefix.length).trim();
+          changed = true;
+          break;
+        }
+      }
+    }
+    return s;
+  };
+
+  const vicePrefixes = ["รองผู้อำนวยการ", "รองผอ.", "รอง ผอ.", "รองฯ", "รอง"];
+  for (const vp of vicePrefixes) {
+    if (clean.startsWith(vp)) {
+      const rest = stripHonorifics(clean.substring(vp.length));
+      const firstName = rest.split(/\s+/)[0]?.trim() || '';
+      if (!firstName) return clean;
+      return vp === "รองฯ" ? `รองฯ ${firstName}` : `รอง${firstName}`;
+    }
+  }
+
+  const headPrefixes = ["หัวหน้าแผนก", "หัวหน้างาน", "หัวหน้าหมวด", "หัวหน้า", "หน."];
+  for (const hp of headPrefixes) {
+    if (clean.startsWith(hp)) {
+      const rest = stripHonorifics(clean.substring(hp.length));
+      const firstName = rest.split(/\s+/)[0]?.trim() || '';
+      if (!firstName) return clean;
+      return `หัวหน้า${firstName}`;
+    }
+  }
+
+  clean = stripHonorifics(clean);
+  const firstName = clean.split(/\s+/)[0]?.trim() || '';
+  if (!firstName) return '';
+  return `อ.${firstName}`;
+}
+
+function buildPeriodTimeMaskAdmin(digits) {
+  const cleanDigits = (digits || '').replace(/\D/g, '').substring(0, 8);
+  if (cleanDigits.length === 0) return '';
+
+  let formatted = cleanDigits.substring(0, 2);
+  if (cleanDigits.length >= 2) formatted += ':' + cleanDigits.substring(2, 4);
+  if (cleanDigits.length >= 4) formatted += ' - ' + cleanDigits.substring(4, 6);
+  if (cleanDigits.length >= 6) formatted += ':' + cleanDigits.substring(6, 8);
+  if (cleanDigits.length === 8) formatted += ' น.';
+  return formatted;
+}
+
+function formatPeriodTimeAdmin(rawVal) {
+  if (!rawVal) return '';
+  const trimmed = String(rawVal).trim();
+  if (!trimmed || trimmed === 'ไม่ระบุ') return '';
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 8) {
+    const h1 = parseInt(digits.substring(0, 2), 10);
+    const m1 = parseInt(digits.substring(2, 4), 10);
+    const h2 = parseInt(digits.substring(4, 6), 10);
+    const m2 = parseInt(digits.substring(6, 8), 10);
+    if (h1 <= 23 && m1 <= 59 && h2 <= 23 && m2 <= 59) {
+      return buildPeriodTimeMaskAdmin(digits);
+    }
+  }
+  return trimmed;
+}
+
+async function loadMasterSchedulePresets() {
+  try {
+    const [tSnap, sSnap, cSnap, pSnap] = await Promise.all([
+      getDoc(doc(db, "settings", "teacher_presets")),
+      getDoc(doc(db, "settings", "subject_presets")),
+      getDoc(doc(db, "settings", "class_group_presets")),
+      getDoc(doc(db, "settings", "period_time_presets"))
+    ]);
+
+    const teachersSet = new Set(tSnap.exists() && Array.isArray(tSnap.data().teachers) ? tSnap.data().teachers : []);
+    const subjectsSet = new Set(sSnap.exists() && Array.isArray(sSnap.data().subjects) ? sSnap.data().subjects : []);
+    const classSet = new Set(cSnap.exists() && Array.isArray(cSnap.data().classGroups) ? cSnap.data().classGroups : []);
+    const timesSet = new Set(pSnap.exists() && Array.isArray(pSnap.data().periodTimes) ? pSnap.data().periodTimes : []);
+
+    Object.values(cachedUsersMap || {}).forEach(u => {
+      if (u && u.isApproved !== false && u.name) {
+        const shortName = formatTeacherShortNameAdmin(u.name);
+        if (shortName) teachersSet.add(shortName);
+      }
+    });
+
+    Object.values(masterRoomsData || {}).forEach(room => {
+      if (room?.schedules && typeof room.schedules === 'object') {
+        Object.values(room.schedules).forEach(s => {
+          if (s?.teacher && s.teacher !== 'ไม่ระบุ') teachersSet.add(s.teacher);
+          if (s?.subject && s.subject !== 'ไม่ระบุ') subjectsSet.add(s.subject);
+          if (s?.classGroup && s.classGroup !== 'ไม่ระบุ') classSet.add(s.classGroup);
+          if (s?.periodTime && s.periodTime !== 'ไม่ระบุ') timesSet.add(s.periodTime);
+        });
+      }
+    });
+
+    masterPresetsData = {
+      teachers: Array.from(teachersSet),
+      subjects: Array.from(subjectsSet),
+      classGroups: Array.from(classSet),
+      periodTimes: Array.from(timesSet)
+    };
+
+    const fillDatalist = (elId, items) => {
+      const el = document.getElementById(elId);
+      if (el) {
+        el.innerHTML = items.map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
+      }
+    };
+
+    fillDatalist('masterTeacherDatalist', masterPresetsData.teachers);
+    fillDatalist('masterSubjectDatalist', masterPresetsData.subjects);
+    fillDatalist('masterClassGroupDatalist', masterPresetsData.classGroups);
+    fillDatalist('masterPeriodTimeDatalist', masterPresetsData.periodTimes);
+  } catch (err) {
+    console.warn("Load master schedule presets warning:", err);
+  }
+}
+
 async function loadMasterRooms() {
   try {
     const templateDoc = await getDoc(doc(db, "settings", "room_template"));
     masterRoomsData = (templateDoc.exists() && templateDoc.data().rooms) ? templateDoc.data().rooms : {};
+    await loadMasterSchedulePresets();
     renderMasterRooms();
   } catch (err) {
-    if (adminMasterRoomContainer) {
-      adminMasterRoomContainer.innerHTML = `<span style="color:#e53e3e; font-size:0.85rem;">เกิดข้อผิดพลาดในการดึงข้อมูลห้องเรียน</span>`;
+    const tbody = document.getElementById('adminMasterRoomTableBody');
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#e53e3e; padding:18px;">เกิดข้อผิดพลาดในการดึงข้อมูลห้องเรียน</td></tr>`;
     }
   }
 }
 
 function renderMasterRooms() {
-  if (!adminMasterRoomContainer) return;
+  const tbody = document.getElementById('adminMasterRoomTableBody');
+  if (!tbody) return;
+
+  const searchKeyword = (document.getElementById('masterRoomSearchInput')?.value || '').trim().toLowerCase();
 
   const roomIds = Object.keys(masterRoomsData).sort((a, b) => {
     const nameA = masterRoomsData[a]?.name || '';
@@ -1928,27 +2124,214 @@ function renderMasterRooms() {
     const numB = parseInt((nameB.match(/\d+/) || [0])[0], 10);
     if (numA !== numB) return numA - numB;
     return nameA.localeCompare(nameB, 'th');
+  }).filter(id => {
+    if (!searchKeyword) return true;
+    const room = masterRoomsData[id] || {};
+    const sched = room.schedules?.[activeMasterScheduleDay] || {};
+    const combined = `${room.name || id} ${sched.teacher || ''} ${sched.subject || ''} ${sched.classGroup || ''} ${sched.periodTime || ''}`.toLowerCase();
+    return combined.includes(searchKeyword);
   });
 
   if (roomIds.length === 0) {
-    adminMasterRoomContainer.innerHTML = `<span style="font-size:0.85rem; color:#a0aec0;">ยังไม่มีห้องเรียนในระบบ</span>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="table-loading-text">ไม่พบรายการห้องเรียนในระบบ</td></tr>`;
     return;
   }
 
-  adminMasterRoomContainer.innerHTML = roomIds.map(id => {
+  tbody.innerHTML = roomIds.map(id => {
     const rawName = masterRoomsData[id]?.name || id;
     const displayRoomName = rawName.startsWith("ห้อง") ? rawName : `ห้อง ${rawName}`;
+    const sched = masterRoomsData[id]?.schedules?.[activeMasterScheduleDay] || {};
+
+    const teacherVal = (sched.teacher && sched.teacher !== 'ไม่ระบุ') ? sched.teacher : '';
+    const subjectVal = (sched.subject && sched.subject !== 'ไม่ระบุ') ? sched.subject : '';
+    const classVal = (sched.classGroup && sched.classGroup !== 'ไม่ระบุ') ? sched.classGroup : '';
+    const timeVal = (sched.periodTime && sched.periodTime !== 'ไม่ระบุ') ? sched.periodTime : '';
+
     return `
-      <div class="room-chip" style="background: rgba(49, 151, 149, 0.2); border: 1px solid var(--primary-color, #319795); color: var(--text-main, #fff); padding: 5px 12px; border-radius: 16px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 8px; font-weight: 500;">
-        <span>${escapeHtml(displayRoomName)}</span>
-        <i class="fa-solid fa-trash delete-master-room-btn" data-id="${id}" data-name="${escapeHtml(displayRoomName)}" style="cursor: pointer; color: #f43f5e; font-size: 0.8rem;" title="ลบห้องนี้ออกจากระบบส่วนกลาง"></i>
-      </div>
+      <tr data-room-row="${id}">
+        <td>
+          <span class="room-code-pill">
+            <i class="fa-solid fa-door-closed"></i>
+            ${escapeHtml(displayRoomName)}
+          </span>
+        </td>
+        <td>
+          <input type="text" class="schedule-table-input" data-id="${id}" data-field="teacher" list="masterTeacherDatalist" placeholder="เช่น อ.สมชาย" value="${escapeHtml(teacherVal)}">
+        </td>
+        <td>
+          <input type="text" class="schedule-table-input" data-id="${id}" data-field="subject" list="masterSubjectDatalist" placeholder="เช่น คอมพิวเตอร์" value="${escapeHtml(subjectVal)}">
+        </td>
+        <td>
+          <input type="text" class="schedule-table-input" data-id="${id}" data-field="classGroup" list="masterClassGroupDatalist" placeholder="เช่น ปวช.1/1" value="${escapeHtml(classVal)}">
+        </td>
+        <td>
+          <input type="text" class="schedule-table-input" data-id="${id}" data-field="periodTime" list="masterPeriodTimeDatalist" placeholder="เช่น 08301030" value="${escapeHtml(timeVal)}">
+        </td>
+        <td style="text-align: center;">
+          <div style="display: inline-flex; gap: 5px; align-items: center;">
+            <button type="button" class="btn-action-sm btn-approve save-row-schedule-btn" data-id="${id}" data-name="${escapeHtml(displayRoomName)}" title="บันทึกเฉพาะห้องนี้">
+              <i class="fa-solid fa-floppy-disk"></i>
+            </button>
+            <button type="button" class="btn-action-sm btn-demote clear-row-schedule-btn" data-id="${id}" data-name="${escapeHtml(displayRoomName)}" title="ล้างข้อมูลตารางวันนี้ของห้องนี้">
+              <i class="fa-solid fa-eraser"></i>
+            </button>
+            <button type="button" class="btn-action-sm btn-delete delete-master-room-btn" data-id="${id}" data-name="${escapeHtml(displayRoomName)}" title="ลบห้องนี้ออกจากระบบส่วนกลาง">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
     `;
   }).join('');
 
-  adminMasterRoomContainer.querySelectorAll('.delete-master-room-btn').forEach(btn => {
+  tbody.querySelectorAll('.schedule-table-input').forEach(input => {
+    input.oninput = () => {
+      const rId = input.dataset.id;
+      const field = input.dataset.field;
+      if (!masterRoomsData[rId]) return;
+      if (!masterRoomsData[rId].schedules) masterRoomsData[rId].schedules = {};
+      if (!masterRoomsData[rId].schedules[activeMasterScheduleDay]) {
+        masterRoomsData[rId].schedules[activeMasterScheduleDay] = {
+          teacher: 'ไม่ระบุ',
+          subject: 'ไม่ระบุ',
+          classGroup: 'ไม่ระบุ',
+          periodTime: 'ไม่ระบุ'
+        };
+      }
+
+      if (field === 'periodTime') {
+        const digitsOnly = input.value.replace(/\D/g, '');
+        if (/^\d{8}$/.test(digitsOnly) && !input.value.includes('น.')) {
+          input.value = buildPeriodTimeMaskAdmin(digitsOnly);
+        }
+      }
+
+      const cleanVal = input.value.trim();
+      masterRoomsData[rId].schedules[activeMasterScheduleDay][field] = cleanVal || 'ไม่ระบุ';
+    };
+
+    input.onblur = () => {
+      const rId = input.dataset.id;
+      const field = input.dataset.field;
+      let val = input.value.trim();
+
+      if (field === 'teacher' && val) {
+        val = formatTeacherShortNameAdmin(val);
+        input.value = val;
+      } else if (field === 'periodTime' && val) {
+        val = formatPeriodTimeAdmin(val);
+        input.value = val;
+      }
+
+      if (masterRoomsData[rId]?.schedules?.[activeMasterScheduleDay]) {
+        masterRoomsData[rId].schedules[activeMasterScheduleDay][field] = val || 'ไม่ระบุ';
+      }
+    };
+  });
+
+  tbody.querySelectorAll('.save-row-schedule-btn').forEach(btn => {
+    btn.onclick = () => saveMasterSchedulesToFirestore(btn.dataset.id, btn.dataset.name);
+  });
+
+  tbody.querySelectorAll('.clear-row-schedule-btn').forEach(btn => {
+    btn.onclick = async () => {
+      const rId = btn.dataset.id;
+      const rName = btn.dataset.name;
+      const confirmed = await popupConfirm(
+        `ต้องการล้างข้อมูลตารางเรียน${SCHEDULE_DAY_LABELS[activeMasterScheduleDay]}ของ "${rName}" ใช่หรือไม่?`,
+        'ยืนยันการล้างข้อมูลตาราง',
+        'ล้างข้อมูล',
+        true
+      );
+      if (!confirmed) return;
+
+      if (!masterRoomsData[rId].schedules) masterRoomsData[rId].schedules = {};
+      masterRoomsData[rId].schedules[activeMasterScheduleDay] = {
+        teacher: 'ไม่ระบุ',
+        subject: 'ไม่ระบุ',
+        classGroup: 'ไม่ระบุ',
+        periodTime: 'ไม่ระบุ'
+      };
+      renderMasterRooms();
+      await saveMasterSchedulesToFirestore(rId, rName);
+    };
+  });
+
+  tbody.querySelectorAll('.delete-master-room-btn').forEach(btn => {
     btn.onclick = () => handleAdminDeleteRoom(btn.getAttribute('data-id'), btn.getAttribute('data-name'));
   });
+}
+
+async function saveMasterSchedulesToFirestore(specificRoomId = null, specificRoomName = '') {
+  if (globalLoader) globalLoader.classList.add('active');
+  try {
+    const nextTeachers = new Set(masterPresetsData.teachers);
+    const nextSubjects = new Set(masterPresetsData.subjects);
+    const nextClasses = new Set(masterPresetsData.classGroups);
+    const nextTimes = new Set(masterPresetsData.periodTimes);
+
+    Object.values(masterRoomsData).forEach(room => {
+      if (!room.schedules) room.schedules = {};
+      Object.values(room.schedules).forEach(s => {
+        if (s?.teacher && s.teacher !== 'ไม่ระบุ') nextTeachers.add(s.teacher);
+        if (s?.subject && s.subject !== 'ไม่ระบุ') nextSubjects.add(s.subject);
+        if (s?.classGroup && s.classGroup !== 'ไม่ระบุ') nextClasses.add(s.classGroup);
+        if (s?.periodTime && s.periodTime !== 'ไม่ระบุ') nextTimes.add(s.periodTime);
+      });
+    });
+
+    await Promise.all([
+      setDoc(doc(db, "settings", "room_template"), {
+        rooms: masterRoomsData,
+        updatedAt: serverTimestamp()
+      }, { merge: true }),
+      setDoc(doc(db, "settings", "teacher_presets"), { teachers: Array.from(nextTeachers), updatedAt: serverTimestamp() }, { merge: true }),
+      setDoc(doc(db, "settings", "subject_presets"), { subjects: Array.from(nextSubjects), updatedAt: serverTimestamp() }, { merge: true }),
+      setDoc(doc(db, "settings", "class_group_presets"), { classGroups: Array.from(nextClasses), updatedAt: serverTimestamp() }, { merge: true }),
+      setDoc(doc(db, "settings", "period_time_presets"), { periodTimes: Array.from(nextTimes), updatedAt: serverTimestamp() }, { merge: true })
+    ]);
+
+    await loadMasterSchedulePresets();
+    const msg = specificRoomId
+      ? `บันทึกตารางเรียน${SCHEDULE_DAY_LABELS[activeMasterScheduleDay]}ของ "${specificRoomName}" เรียบร้อยแล้ว!`
+      : `บันทึกข้อมูลห้องเรียนและตารางเรียนทั้งหมด (${SCHEDULE_DAY_LABELS[activeMasterScheduleDay]}) เรียบร้อยแล้ว!`;
+    await popupAlert(msg, "บันทึกตารางเรียนสำเร็จ", "success");
+  } catch (err) {
+    await popupAlert("เกิดข้อผิดพลาดในการบันทึกตารางเรียน: " + err.message, "เกิดข้อผิดพลาด", "danger");
+  } finally {
+    if (globalLoader) globalLoader.classList.remove('active');
+  }
+}
+
+async function handleCopyDaySchedule() {
+  const sourceLabel = SCHEDULE_DAY_LABELS[activeMasterScheduleDay];
+  const confirmed = await popupConfirm(
+    `ต้องการคัดลอกข้อมูลตารางเรียนของ "${sourceLabel}" ไปยังวันจันทร์–วันศุกร์ทั้งหมด ใช่หรือไม่?`,
+    'คัดลอกตารางเรียนทั้งสัปดาห์',
+    'คัดลอกไปทุกวัน',
+    false
+  );
+  if (!confirmed) return;
+
+  const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'];
+  Object.keys(masterRoomsData).forEach(roomId => {
+    const room = masterRoomsData[roomId];
+    if (!room.schedules) room.schedules = {};
+    const sourceSched = room.schedules[activeMasterScheduleDay] || {
+      teacher: 'ไม่ระบุ',
+      subject: 'ไม่ระบุ',
+      classGroup: 'ไม่ระบุ',
+      periodTime: 'ไม่ระบุ'
+    };
+
+    weekdays.forEach(dayKey => {
+      if (dayKey !== activeMasterScheduleDay) {
+        room.schedules[dayKey] = { ...sourceSched };
+      }
+    });
+  });
+
+  await saveMasterSchedulesToFirestore(null);
 }
 
 async function handleAdminAddRoom() {
@@ -1978,7 +2361,10 @@ async function handleAdminAddRoom() {
       items: {
         light: { closed: null, image: null, fileId: null, updatedBy: null, updatedTime: null },
         breaker: { closed: null, image: null, fileId: null, updatedBy: null, updatedTime: null },
-        air: { closed: null, image: null, fileId: null, updatedBy: null, updatedTime: null }
+        air: { closed: null, image: null, fileId: null, updatedBy: null, updatedTime: null },
+        violation1: { image: null, fileId: null, updatedBy: null, updatedTime: null },
+        violation2: { image: null, fileId: null, updatedBy: null, updatedTime: null },
+        violation3: { image: null, fileId: null, updatedBy: null, updatedTime: null }
       },
       extraReport: "",
       extraReportBy: null
@@ -1987,7 +2373,7 @@ async function handleAdminAddRoom() {
     await setDoc(doc(db, "settings", "room_template"), { rooms: masterRoomsData, updatedAt: serverTimestamp() }, { merge: true });
     adminAddRoomInput.value = '';
     renderMasterRooms();
-    await popupAlert(`เพิ่ม "${roomNameFormatted}" เข้าสู่ระบบส่วนกลางเรียบร้อยแล้ว!`, "เพิ่มห้องเรียนสำเร็จ", "success");
+    await popupAlert(`เพิ่ม "${roomNameFormatted}" เข้าสู่ระบบส่วนกลางเรียบร้อยแล้ว สามารถกรอกตารางเรียนในตารางได้ทันที!`, "เพิ่มห้องเรียนสำเร็จ", "success");
   } catch (err) {
     await popupAlert("เกิดข้อผิดพลาดในการเพิ่มห้องเรียน: " + err.message, "เกิดข้อผิดพลาด", "danger");
   } finally {
@@ -2691,7 +3077,9 @@ function startImpersonatingUser(userId) {
   const targetEmail = targetUser.email || '-';
   const targetRole = targetUser.role || 'inspector';
   const targetIsApproved = (targetUser.isApproved === true || targetRole === 'admin') ? 'true' : 'false';
+  const targetOwnClass = String(targetUser.ownClass || targetUser.classRoom || '').trim();
   const targetRooms = Array.isArray(targetUser.assignedRooms) ? targetUser.assignedRooms : (targetUser.assignedRooms ? [targetUser.assignedRooms] : []);
+  const targetManagedClassRooms = Array.isArray(targetUser.managedClassRooms) ? targetUser.managedClassRooms : [];
   const targetPermissions = resolveUserPermissions(targetUser);
   const targetAllowedServices = Array.isArray(targetUser.allowedServices) ? targetUser.allowedServices : null;
 
@@ -2713,11 +3101,20 @@ function startImpersonatingUser(userId) {
 
   nameEl.textContent = targetName;
   metaEl.textContent = `${targetEmail} • ${roleText} • ${statusText}`;
-  roomsEl.innerHTML = `<strong>ห้องที่รับผิดชอบ:</strong> ${
-    targetRooms.length > 0
-      ? targetRooms.map(r => `ห้อง ${escapeHtml(String(r).replace(/^ห้อง\s*/, ''))}`).join(', ')
-      : '<span style="color: var(--text-muted);">ไม่มีห้องที่ต้องรับผิดชอบ</span>'
-  }`;
+
+  const roomsDisplay = targetRooms.length > 0
+    ? targetRooms.map(r => `ห้อง ${escapeHtml(String(r).replace(/^ห้อง\s*/, ''))}`).join(', ')
+    : '<span style="color: var(--text-muted);">ไม่มีห้องที่ต้องรับผิดชอบ</span>';
+  const classRoomsDisplay = targetManagedClassRooms.length > 0
+    ? targetManagedClassRooms.map(c => escapeHtml(c)).join(', ')
+    : '<span style="color: var(--text-muted);">ไม่มีห้องเรียนที่ดูแล</span>';
+  const ownClassDisplay = targetOwnClass ? escapeHtml(targetOwnClass) : 'ไม่ระบุ';
+
+  roomsEl.innerHTML = `
+    <div><strong>ชั้นเรียนของตัวเอง:</strong> ${ownClassDisplay}</div>
+    <div style="margin-top: 3px;"><strong>หมายเลขห้องที่รับผิดชอบ:</strong> ${roomsDisplay}</div>
+    <div style="margin-top: 3px;"><strong>ห้องเรียนที่ดูแล:</strong> ${classRoomsDisplay}</div>
+  `;
 
   const serviceEntries = getServiceEntriesWithPermissions();
   listEl.innerHTML = serviceEntries.map(entry => {
@@ -2780,7 +3177,9 @@ function startImpersonatingUser(userId) {
         inspectorName: localStorage.getItem('inspectorName') || 'ผู้ดูแลระบบ',
         userRole: localStorage.getItem('userRole') || 'admin',
         isApproved: localStorage.getItem('isApproved') || 'true',
+        ownClass: localStorage.getItem('ownClass') || '',
         assignedRooms: localStorage.getItem('assignedRooms') || '[]',
+        managedClassRooms: localStorage.getItem('managedClassRooms') || '[]',
         userPermissions: localStorage.getItem('userPermissions') || '{}',
         allowedServices: localStorage.getItem('allowedServices') || '[]',
         currentUserId: localStorage.getItem('currentUserId') || (auth.currentUser?.uid || ''),
@@ -2795,7 +3194,9 @@ function startImpersonatingUser(userId) {
     localStorage.setItem('inspectorName', targetName);
     localStorage.setItem('userRole', targetRole);
     localStorage.setItem('isApproved', targetIsApproved);
+    localStorage.setItem('ownClass', targetOwnClass);
     localStorage.setItem('assignedRooms', JSON.stringify(targetRooms));
+    localStorage.setItem('managedClassRooms', JSON.stringify(targetManagedClassRooms));
     localStorage.setItem('userPermissions', JSON.stringify(targetPermissions));
 
     if (targetAllowedServices !== null) {
