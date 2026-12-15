@@ -3,7 +3,11 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/fi
 import { doc, onSnapshot, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const DOC_REF = doc(db, "settings", "esp32_teacher_control");
-const OFFLINE_TIMEOUT_MS = 12000; // ตรวจจับขาดการติดต่อภายใน 12 วินาที
+const OFFLINE_TIMEOUT_MS = 12000; // ตรวจจับขาดการติดต่อภายใน 12 วินาที (เฉพาะในเวลาทำการ)
+
+// ช่วงเวลาทำการปกติ: เริ่มคาบแรก 08:30 น. ถึงสิ้นสุดคาบสุดท้าย 16:30 น. (จันทร์ - ศุกร์)
+const ACTIVE_START_MIN = 8 * 60 + 30;  // 08:30 น.
+const ACTIVE_END_MIN   = 16 * 60 + 30; // 16:30 น.
 
 // โครงสร้างคาบเรียนมาตรฐาน (เข้าแถว + คาบที่ 1 - 8)
 const PERIODS = [
@@ -25,6 +29,15 @@ const DAYS = [
   { key: "thu", label: "วันพฤหัสบดี" },
   { key: "fri", label: "วันศุกร์" }
 ];
+const ALL_DAY_LABELS = {
+  mon: "วันจันทร์",
+  tue: "วันอังคาร",
+  wed: "วันพุธ",
+  thu: "วันพฤหัสบดี",
+  fri: "วันศุกร์",
+  sat: "วันเสาร์",
+  sun: "วันอาทิตย์"
+};
 const JS_DAY_MAP = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 let stateData = {
@@ -79,7 +92,7 @@ function getEvaluationClock() {
       isSim: true,
       dayKey,
       nowMin: (hh || 0) * 60 + (mm || 0),
-      label: `จำลอง: ${DAYS.find(d => d.key === dayKey)?.label || dayKey} ${timeStr} น.`
+      label: `จำลอง: ${ALL_DAY_LABELS[dayKey] || dayKey} ${timeStr} น.`
     };
   }
 
@@ -92,8 +105,31 @@ function getEvaluationClock() {
     isSim: false,
     dayKey,
     nowMin: now.getHours() * 60 + now.getMinutes(),
-    label: `เวลาจริง: ${hh}:${mm}:${ss} น.`
+    label: `เวลาจริง (${ALL_DAY_LABELS[dayKey]}): ${hh}:${mm}:${ss} น.`
   };
+}
+
+// ตรวจสอบว่าอยู่นอกเวลาทำการหรือไม่ (เสาร์-อาทิตย์ หรือ หลัง 16:30 น. จนถึงก่อน 08:30 น.)
+function getOffHoursInfo(clock) {
+  if (clock.dayKey === "sat" || clock.dayKey === "sun") {
+    return {
+      isOff: true,
+      reason: "วันหยุดเสาร์-อาทิตย์ (ปิดไฟและงดแจ้งเตือนอัตโนมัติ)"
+    };
+  }
+  if (clock.nowMin < ACTIVE_START_MIN) {
+    return {
+      isOff: true,
+      reason: "นอกเวลาทำการ (ก่อน 08:30 น. - ปิดไฟจนกว่าจะถึงคาบแรก)"
+    };
+  }
+  if (clock.nowMin >= ACTIVE_END_MIN) {
+    return {
+      isOff: true,
+      reason: "หลังคาบสุดท้าย (หลัง 16:30 น. - ปิดไฟและงดแจ้งเตือนจนถึง 08:30 น.)"
+    };
+  }
+  return { isOff: false, reason: "" };
 }
 
 function getSlotTimeBounds(slot) {
@@ -113,6 +149,16 @@ function computeTeacherStatus(teacher, clock) {
   if (mode === "BUSY") return { status: "BUSY", reason: "ผู้ดูแลบังคับสถานะ: มีงาน (ไฟสีแดง)", activeSlotIndex: -1 };
   if (mode === "FREE") return { status: "FREE", reason: "ผู้ดูแลบังคับสถานะ: ว่าง (ไฟสีเขียว)", activeSlotIndex: -1 };
   if (mode === "FAULT") return { status: "FAULT", reason: "ปิดไฟ / จำลองระบบขัดข้อง (ไฟดับ)", activeSlotIndex: -1 };
+
+  // โหมดอัตโนมัติ: หากอยู่นอกเวลาเรียน (หลัง 16:30 - ก่อน 08:30 หรือ เสาร์-อาทิตย์) ให้ปิดไฟทั้งหมด
+  const offInfo = getOffHoursInfo(clock);
+  if (offInfo.isOff) {
+    return {
+      status: "OFF",
+      reason: offInfo.reason,
+      activeSlotIndex: -1
+    };
+  }
 
   const slots = Array.isArray(teacher.schedules?.[clock.dayKey]) ? teacher.schedules[clock.dayKey] : [];
   for (let i = 0; i < slots.length; i++) {
@@ -175,7 +221,7 @@ async function saveAndSyncAll(customLogs = null) {
   }
 }
 
-// ตรวจสอบการเปลี่ยนคาบเรียนตามเวลาจริง -> ถ้าสถานะเปลี่ยนให้ซิงก์ขึ้น Firebase ทันที
+// ตรวจสอบการเปลี่ยนคาบเรียน / เข้า-ออกเวลาทำการ -> ถ้าสถานะเปลี่ยนให้ซิงก์ขึ้น Firebase ทันที
 function autoSyncScheduleTransition() {
   const clock = getEvaluationClock();
   let needsSync = false;
@@ -192,11 +238,33 @@ function autoSyncScheduleTransition() {
   }
 }
 
-// ตรวจสอบการเชื่อมต่อ ESP32 แบบเรียลไทม์ทุก 1 วินาที
+// ตรวจสอบการเชื่อมต่อ ESP32 (จะแจ้งเตือนเฉพาะวันจันทร์-ศุกร์ เวลา 08:30 - 16:30 น.)
 function checkEsp32Health() {
   const now = Date.now();
-  const faultItems = [];
+  const clock = getEvaluationClock();
+  const offInfo = getOffHoursInfo(clock);
 
+  const banner = document.getElementById("faultBanner");
+  const bannerMsg = document.getElementById("faultBannerMsg");
+  const logs = Array.isArray(stateData.faultLogs) ? [...stateData.faultLogs] : [];
+
+  // หากอยู่นอกเวลาทำการ (หลัง 16:30 - ก่อน 08:30 หรือ วันเสาร์-อาทิตย์) ให้ปิดการแจ้งเตือนทั้งหมด
+  if (offInfo.isOff) {
+    banner?.classList.remove("active");
+    dismissedFaultKey = "";
+    activeFaultKey = "";
+
+    if (logs[0] && logs[0].isActive) {
+      logs[0].isActive = false;
+      logs[0].detail = `${logs[0].detail} (สิ้นสุดเวลาทำการ - หยุดแจ้งเตือนอัตโนมัติ)`;
+      stateData.faultLogs = logs.slice(0, 30);
+      saveAndSyncAll(stateData.faultLogs).catch(() => {});
+    }
+    renderFaultLogs();
+    return;
+  }
+
+  const faultItems = [];
   Object.entries(stateData.teachers || {}).forEach(([tid, t]) => {
     const hb = stateData.heartbeats?.[tid];
     const lastSeen = getLastSeenMs(hb);
@@ -218,13 +286,9 @@ function checkEsp32Health() {
     }
   });
 
-  const banner = document.getElementById("faultBanner");
-  const bannerMsg = document.getElementById("faultBannerMsg");
   activeFaultKey = faultItems.map(f => f.key).join("|");
   const combinedDetail = faultItems.map(f => f.text).join(" • ");
-
   let mustSyncFirestore = false;
-  const logs = Array.isArray(stateData.faultLogs) ? [...stateData.faultLogs] : [];
 
   if (faultItems.length > 0) {
     if (activeFaultKey !== dismissedFaultKey) {
@@ -236,7 +300,6 @@ function checkEsp32Health() {
 
     const topLog = logs[0];
     if (topLog && topLog.isActive && topLog.faultKey === activeFaultKey) {
-      // อัปเดตตัวเลขวินาทีในหน้าจอทันทีทุก 1 วินาที และบันทึกขึ้น Firebase ทุก 10 วินาที
       topLog.detail = combinedDetail;
       stateData.faultLogs = logs;
       if (now - lastLogFirestoreSyncMs >= 10000) {
@@ -289,25 +352,34 @@ function renderFaultLogs() {
       `).join("");
 }
 
+function getDeviceBadgeHtml(tid, clock) {
+  const hb = stateData.heartbeats?.[tid];
+  const lastSeen = getLastSeenMs(hb);
+  const now = Date.now();
+  const diffSec = lastSeen > 0 ? Math.max(0, Math.floor((now - lastSeen) / 1000)) : 0;
+  const isOnline = lastSeen > 0 && (now - lastSeen <= OFFLINE_TIMEOUT_MS);
+  const offInfo = getOffHoursInfo(clock);
+
+  if (isOnline) {
+    return `<span class="device-online"><i class="fa-solid fa-wifi"></i> ESP32 ออนไลน์ (${diffSec} วิที่แล้ว)</span>`;
+  }
+  if (offInfo.isOff) {
+    return `<span class="device-standby"><i class="fa-solid fa-moon"></i> พักระบบนอกเวลาทำการ</span>`;
+  }
+  return `<span class="device-offline"><i class="fa-solid fa-circle-exclamation"></i> ESP32 ขัดข้อง / ออฟไลน์</span>`;
+}
+
 // อัปเดตเฉพาะตัวเลขเวลาสดทุก 1 วินาที (ไม่รีโหลดตารางเพื่อไม่ให้ขัดจังหวะการคลิกปุ่ม)
 function updateLiveClockAndCounters() {
   const clock = getEvaluationClock();
   const clockBadge = document.getElementById("activeClockBadge");
   if (clockBadge) clockBadge.textContent = clock.label;
 
-  const now = Date.now();
   Object.entries(stateData.teachers || {}).forEach(([tid]) => {
     const badgeEl = document.querySelector(`[data-device-badge="${tid}"]`);
-    if (!badgeEl) return;
-
-    const hb = stateData.heartbeats?.[tid];
-    const lastSeen = getLastSeenMs(hb);
-    const diffSec = lastSeen > 0 ? Math.max(0, Math.floor((now - lastSeen) / 1000)) : 0;
-    const isOnline = lastSeen > 0 && (now - lastSeen <= OFFLINE_TIMEOUT_MS);
-
-    badgeEl.innerHTML = isOnline
-      ? `<span style="font-size:0.78rem; color:#4ade80;"><i class="fa-solid fa-wifi"></i> ESP32 ออนไลน์ (${diffSec} วิที่แล้ว)</span>`
-      : `<span style="font-size:0.78rem; color:#f87171;"><i class="fa-solid fa-circle-exclamation"></i> ESP32 ขัดข้อง / ออฟไลน์</span>`;
+    if (badgeEl) {
+      badgeEl.innerHTML = getDeviceBadgeHtml(tid, clock);
+    }
   });
 }
 
@@ -380,7 +452,6 @@ function renderUI(forceRender = false) {
   const clock = getEvaluationClock();
   updateLiveClockAndCounters();
 
-  // สร้างลายเซ็นสถานะเพื่อเช็กว่าข้อมูลโครงสร้างเปลี่ยนจริงหรือไม่
   const entries = Object.entries(stateData.teachers || {});
   const currentSignature = JSON.stringify({
     dayKey: clock.dayKey,
@@ -413,21 +484,15 @@ function renderUI(forceRender = false) {
 
   container.innerHTML = entries.map(([tid, t]) => {
     const evalRes = computeTeacherStatus(t, clock);
-    const hb = stateData.heartbeats?.[tid];
-    const lastSeen = getLastSeenMs(hb);
-    const diffSec = lastSeen > 0 ? Math.max(0, Math.floor((Date.now() - lastSeen) / 1000)) : 0;
-    const isOnline = lastSeen > 0 && (Date.now() - lastSeen <= OFFLINE_TIMEOUT_MS);
 
     let ledBadge = `<span class="status-pill pill-fault">⚫ ไฟดับ (ระบบขัดข้อง / ปิดไฟ)</span>`;
     if (evalRes.status === "BUSY") {
       ledBadge = `<span class="status-pill pill-busy">🔴 ไฟสีแดง (BUSY - มีงาน)</span>`;
     } else if (evalRes.status === "FREE") {
       ledBadge = `<span class="status-pill pill-free">🟢 ไฟสีเขียว (FREE - ว่าง)</span>`;
+    } else if (evalRes.status === "OFF") {
+      ledBadge = `<span class="status-pill pill-fault">⚫ ปิดไฟนอกเวลาทำการ</span>`;
     }
-
-    const deviceBadge = isOnline
-      ? `<span style="font-size:0.78rem; color:#4ade80;"><i class="fa-solid fa-wifi"></i> ESP32 ออนไลน์ (${diffSec} วิที่แล้ว)</span>`
-      : `<span style="font-size:0.78rem; color:#f87171;"><i class="fa-solid fa-circle-exclamation"></i> ESP32 ขัดข้อง / ออฟไลน์</span>`;
 
     const mode = t.mode || "AUTO";
     const timetableHtml = buildTimetableHtml(tid, t, clock, evalRes.activeSlotIndex);
@@ -442,7 +507,7 @@ function renderUI(forceRender = false) {
           </div>
 
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span data-device-badge="${tid}">${deviceBadge}</span>
+            <span data-device-badge="${tid}">${getDeviceBadgeHtml(tid, clock)}</span>
             <button type="button" class="btn btn-danger" style="padding:5px 10px; font-size:0.78rem;" data-del-teacher="${tid}" title="ลบอาจารย์">
               <i class="fa-solid fa-trash"></i>
             </button>
@@ -726,7 +791,7 @@ onSnapshot(DOC_REF, (snap) => {
   checkEsp32Health();
 });
 
-// ทำงานทุก 1 วินาที: อัปเดตเวลาสด เช็กการเปลี่ยนคาบเรียน และนับเวลาขัดข้องแบบเรียลไทม์
+// ทำงานทุก 1 วินาที: อัปเดตเวลาสด เช็กการเปลี่ยนคาบเรียน และตรวจสอบเวลาทำการแบบเรียลไทม์
 setInterval(() => {
   autoSyncScheduleTransition();
   checkEsp32Health();
